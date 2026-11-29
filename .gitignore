@@ -56,3 +56,7 @@ CMakeUserPresets.json
 # Local configuration (copied from config/openhogs.default.ini)
 /config/openhogs.ini
 /saves/
+
+# The debug environment's notes and screenshots (openhogs --debug):
+# the screenshots show the original game's graphics.
+/debug/

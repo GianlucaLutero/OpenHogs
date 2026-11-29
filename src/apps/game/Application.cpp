@@ -29,6 +29,7 @@ namespace {
 constexpr glm::vec4 kMenuShade{0.0f, 0.0f, 0.0f, 0.35f};  // darkens the map behind the menus
 constexpr float kLoadingY = 220.0f;
 constexpr std::size_t kMapListRows = 9;  // the level list scrolls beyond this
+constexpr std::size_t kLauncherRows = 16;  // the debug map list shows more at once
 
 } // namespace
 
@@ -65,7 +66,7 @@ Application::Application(const core::VirtualFileSystem& vfs, ApplicationOptions 
     : vfs_(vfs), maps_(std::move(options.maps)), width_(options.width), height_(options.height),
       window_("OpenHogs", options.width, options.height, options.hiddenWindow), savePath_(options.savePath),
       versionRules_(game::versionRules(options.version)), configPath_(options.configPath),
-      loadedVolumes_(options.volumes) {
+      loadedVolumes_(options.volumes), debug_(options.debug), debugNotesFolder_(options.debugNotesFolder) {
     sounds_ = options.sound ? std::make_unique<SoundPlayer>(vfs, options.volumes) : std::make_unique<SoundPlayer>();
     gamepads_ = std::make_unique<Gamepads>();
     interface_ = std::make_unique<Interface>(vfs);
@@ -84,6 +85,7 @@ Application::Application(const core::VirtualFileSystem& vfs, ApplicationOptions 
     originalMenu_ = std::make_unique<OriginalMenuView>(*pictures_, interface_->menuFont(), interface_->bigFont());
     originalMenu_->setCredits(interface_->strings().creditRows);
     menuModels_ = std::make_unique<MenuModels>(vfs_);
+    if (debug_) launcher_ = std::make_unique<debug::DebugLauncher>(debug::describeMaps(vfs_, maps_), options.version);
 }
 
 Application::~Application() {
@@ -126,6 +128,59 @@ void Application::startMatch(const GameOptions& options) {
     originalMenu_->reset();  // back in the menus, the panel drops in again
 }
 
+void Application::startDebugMatch(const debug::DebugMatchSettings& settings) {
+    GameOptions options;
+    if (settings.mission) {
+        // The mission as the campaign plays it, with a fresh squad of the
+        // first nation.
+        const auto& strings = interface_->strings();
+        const game::Campaign campaign(0, strings.hogNames.front());
+        options = CampaignSession::optionsForMission(vfs_, strings, campaign, *settings.mission,
+                                                     std::make_shared<std::size_t>(0));
+    } else {
+        options.mapName = settings.map;
+        game::FieldConditions conditions;
+        conditions.hogsPerTeam = settings.hogsPerTeam;
+        options.prepareHogs = [conditions](std::vector<game::Hog>& hogs) { game::applyFieldConditions(hogs, conditions); };
+    }
+    // Who the computer plays for, whatever the mission says.
+    auto teams = game::mapTeams(vfs_, options.mapName);
+    switch (settings.computer) {
+    case debug::DebugComputer::Others:
+        if (!teams.empty()) teams.erase(teams.begin());
+        options.computerTeams = teams;
+        break;
+    case debug::DebugComputer::All: options.computerTeams = teams; break;
+    case debug::DebugComputer::None: options.computerTeams.clear(); break;
+    }
+    versionRules_ = game::versionRules(settings.rules);
+    options.debug = DebugSession{debugNotesFolder_, settings.mission,
+                                 settings.rules == game::GameVersion::Pc ? "pc" : "ps1"};
+    startMatch(options);
+}
+
+bool Application::handleLauncherInput(ui::MenuInput input) {
+    const auto result = launcher_->handle(input);
+    switch (result.type) {
+    case debug::DebugLauncher::Result::Type::Moved: playMenuSound(*sounds_, ui::MenuSound::Move); break;
+    case debug::DebugLauncher::Result::Type::Changed: playMenuSound(*sounds_, ui::MenuSound::Select); break;
+    case debug::DebugLauncher::Result::Type::Start:
+        playMenuSound(*sounds_, ui::MenuSound::Select);
+        try {
+            startDebugMatch(result.settings);
+        } catch (const std::exception& error) {
+            // A broken map is exactly what the debug environment is for:
+            // say so and stay on the list.
+            std::cerr << "Error: cannot start " << result.settings.map << ": " << error.what() << "\n";
+            game_.reset();
+        }
+        break;
+    case debug::DebugLauncher::Result::Type::Quit: return false;
+    case debug::DebugLauncher::Result::Type::None: break;
+    }
+    return true;
+}
+
 void Application::playCutscenes(std::vector<std::string> paths) {
     cutscenes_ = std::make_unique<CutscenePlayer>(vfs_, *sounds_, std::move(paths));
     if (cutscenes_->finished()) cutscenes_.reset();
@@ -140,6 +195,12 @@ void Application::advanceCutscenes(double seconds) {
 }
 
 void Application::leaveMatch() {
+    if (debug_) {
+        // Back to the map list, on the map just played.
+        launcher_->showMaps(game_->mapName());
+        game_.reset();
+        return;
+    }
     if (campaignMatch_) {
         // Back to the campaign's results page, after the video of a
         // conquered island, as in the original.
@@ -182,6 +243,7 @@ void Application::startCampaignMission() {
 }
 
 bool Application::handleMenuInput(ui::MenuInput input) {
+    if (launcher_) return handleLauncherInput(input);
     if (!inCampaign_) {
         return handleFrontEndResult(frontEnd_->handle(input));
     }
@@ -311,6 +373,17 @@ void Application::handleEvent(const SDL_Event& event, bool& running) {
             sounds_->setVolumes(mergeMenuVolumes(loadedVolumes_, frontEnd_->volumes()));
             saveVolumes();
             break;
+        case GameRequest::DebugScreenshot: {
+            bool saved = false;
+            try {
+                saveScreenshot(game_->debugScreenshotPath());
+                saved = true;
+            } catch (const std::exception& error) {
+                std::cerr << "Warning: no screenshot for the note: " << error.what() << "\n";
+            }
+            game_->debugScreenshotTaken(saved);
+            break;
+        }
         case GameRequest::Screenshot: {
             const std::string file = "openhogs-" + game_->mapName() + ".png";
             saveScreenshot(file);
@@ -380,6 +453,7 @@ void Application::update(double seconds) {
         game_->advance(seconds);
         return;
     }
+    if (launcher_) return;  // the debug map list does not move
     if (inCampaign_) campaign_->update(seconds);
     if (inCampaign_ && !campaign_->showingPicture() && campaignScreen()) {
         const auto* pages = campaign_->menu();
@@ -490,7 +564,30 @@ void Application::advanceMenus(double seconds) {
     for (double done = 0.0; done < seconds; done += kStep) update(kStep);
 }
 
+void Application::drawLauncher(int width, int height) {
+    glViewport(0, 0, width, height);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    auto& ui = interface_->renderer();
+    ui.begin(width, height);
+    background_->draw(ui);
+    ui.drawRect(0.0f, 0.0f, ui.canvasWidth(), render::kCanvasHeight, kMenuShade);
+    interface_->drawMenu(launcher_->menu(), kLauncherRows, launcher_->lines());
+    render::TextStyle hint;
+    hint.colour = colours::kDisabled;
+    hint.align = render::TextAlign::Centre;
+    const std::string keys = launcher_->page() == debug::DebugLauncher::Page::Maps
+                                 ? "UP/DOWN MAP, LEFT/RIGHT TEN AT A TIME, ENTER CHOOSE, ESC QUIT"
+                                 : "LEFT/RIGHT CHANGE, ENTER START, ESC BACK. IN THE MATCH: F1 DEBUG MENU, F9 NOTE";
+    ui.drawText(interface_->smallFont(), keys, ui.canvasWidth() / 2.0f, render::kCanvasHeight - 20.0f, hint);
+    ui.end();
+}
+
 void Application::drawMenus(int width, int height) {
+    if (launcher_) {
+        drawLauncher(width, height);
+        return;
+    }
     const bool briefing = inCampaign_ && campaign_->showingPicture();
     glViewport(0, 0, width, height);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);

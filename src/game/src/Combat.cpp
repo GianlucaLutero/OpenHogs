@@ -40,6 +40,7 @@ void damageHog(std::vector<Hog>& hogs, std::size_t index, float amount, std::vec
     if (!hog.alive || amount <= 0.0f || hog.sheltered()) {
         return;  // inside a building or vehicle, the object takes the harm
     }
+    if (hog.invulnerable) return;  // the debug environment's infinite health
     if (hog.hidden()) {
         // Its disguise takes the damage first; when it breaks, the hog shows.
         const float absorbed = std::min(amount, hog.hideShield);

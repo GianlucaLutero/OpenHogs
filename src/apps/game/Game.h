@@ -38,6 +38,10 @@
 //
 // During the turns of the computer's teams (GameOptions::computerTeams)
 // the keys that control the hog do nothing.
+//
+// In the debug environment (GameOptions::debug) the F keys open the debug
+// tools (DebugTools.h): free camera, overlays, pause and slow motion,
+// cheats, the animation player and defect notes (F9).
 //   F12                 save a screenshot (openhogs-<map>.png)
 
 #pragma once
@@ -64,6 +68,7 @@
 #include "openhogs/ui/MessageBanner.h"
 #include "openhogs/ui/PauseMenu.h"
 
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <functional>
@@ -74,6 +79,13 @@
 union SDL_Event;
 
 namespace openhogs::gameapp {
+
+// A match played in the debug environment (`openhogs --debug`, DebugTools.h).
+struct DebugSession {
+    std::filesystem::path notesFolder;  // where F9 notes go (debug/notes)
+    std::optional<int> mission;         // the campaign mission played, for the notes
+    std::string rules;                  // "pc" or "ps1", for the notes
+};
 
 struct GameOptions {
     std::string mapName;
@@ -107,6 +119,9 @@ struct GameOptions {
     // PC or PlayStation rules (game/GameVersion.h): whether the computer's
     // hogs walk and the turn tunes loop. Set by the application.
     game::VersionRules versionRules;
+
+    // Set: the debug tools are on in this match (DebugTools.h).
+    std::optional<DebugSession> debug;
 };
 
 // What the match asks of the application after an input event.
@@ -115,7 +130,12 @@ enum class GameRequest {
     LeaveMatch,      // back to the menus (match aborted or over)
     Screenshot,      // F12: save a screenshot of the current frame
     VolumesChanged,  // changed in the pause menu: see Game::pauseVolumes()
+    // The debug tools want a screenshot for a note: save the frame to
+    // Game::debugScreenshotPath(), then call Game::debugScreenshotTaken().
+    DebugScreenshot,
 };
+
+class DebugTools;
 
 class Game {
 public:
@@ -153,7 +173,14 @@ public:
     // Promotion points picked up on the map (campaign missions).
     int promotionPoints() const { return promotionPoints_; }
 
+    // The debug tools' screenshot for a note (after DebugScreenshot).
+    std::filesystem::path debugScreenshotPath() const;
+    void debugScreenshotTaken(bool saved);
+
 private:
+    // The debug tools change the match directly (see DebugTools.h).
+    friend class DebugTools;
+
     // What a team's hogs are drawn with.
     struct TeamLook {
         std::unique_ptr<render::CharacterTextureSet> textures;
@@ -264,6 +291,9 @@ private:
     std::map<std::string, std::optional<formats::Model>, std::less<>> weaponModels_;  // empty: missing
     std::map<std::string, formats::Model, std::less<>> models_;  // by class id
     std::map<int, TeamLook> teamLooks_;
+
+    // The debug tools, in a debug match only (last: they use the rest).
+    std::unique_ptr<DebugTools> debug_;
 };
 
 } // namespace openhogs::gameapp

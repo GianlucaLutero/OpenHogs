@@ -80,6 +80,10 @@ struct Hog {
     // over; on land only its boots are left (World::explodeDeadHogs).
     bool blownUp = false;
 
+    // The debug environment's infinite health (World::debugSetInvulnerable):
+    // nothing hurts it.
+    bool invulnerable = false;
+
     float health = kMaxHealth;
     float maxHealth = kMaxHealth;   // unhurt health (campaign ranks differ)
     bool alive = true;

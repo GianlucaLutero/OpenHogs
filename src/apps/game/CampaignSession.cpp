@@ -535,8 +535,10 @@ CampaignSession::Action CampaignSession::handleMenuInput(ui::MenuInput input, So
     return Action::None;
 }
 
-GameOptions CampaignSession::missionOptions() {
-    const game::Mission& mission = game::campaignMission(campaign_->nextMission());
+GameOptions CampaignSession::optionsForMission(const core::VirtualFileSystem& vfs, const ui::UiStrings& strings,
+                                               const game::Campaign& campaign, int number,
+                                               std::shared_ptr<std::size_t> deployed) {
+    const game::Mission& mission = game::campaignMission(number);
     GameOptions options;
     options.mapName = std::string(mission.map);
     options.campaign = true;
@@ -544,29 +546,33 @@ GameOptions CampaignSession::missionOptions() {
     if (mission.number != game::kBootCampMission) {
         // The squads parachute in under the mission's title (gtext 158), as
         // the original opens every campaign mission but the Boot Camp.
-        const auto& strings = interface_.strings();
         options.missionTitle = ui::fillPlaceholders(strings.missionTitle, {strings.missionName(mission)}, {mission.number});
     }
 
     // The map's teams, the player's first: the player fights for the
     // campaign's nation, the others for this mission's enemies.
-    const auto teams = game::mapTeams(vfs_, mission.map);
-    PlayedMission played;
-    played.number = mission.number;
-    played.playerTeam = teams.empty() ? -1 : teams.front();
-    played.deployed = std::make_shared<std::size_t>(0);
+    const auto teams = game::mapTeams(vfs, mission.map);
     for (std::size_t i = 0; i < teams.size(); ++i) {
-        options.teamNations[teams[i]] = i == 0 ? campaign_->nation() : campaign_->enemyNation(mission.number, i - 1);
+        options.teamNations[teams[i]] = i == 0 ? campaign.nation() : campaign.enemyNation(mission.number, i - 1);
         if (i > 0) options.computerTeams.push_back(teams[i]);
     }
 
     // The squad takes the places of the map's player hogs.
-    const game::Campaign campaign = *campaign_;
-    const auto deployed = played.deployed;
     options.prepareHogs = [campaign, deployed](std::vector<game::Hog>& hogs) {
         *deployed = campaign.deploymentSize(game::playerSlots(hogs));
         game::deploySquad(hogs, campaign, *deployed);
     };
+    return options;
+}
+
+GameOptions CampaignSession::missionOptions() {
+    const int number = campaign_->nextMission();
+    PlayedMission played;
+    played.number = number;
+    const auto teams = game::mapTeams(vfs_, game::campaignMission(number).map);
+    played.playerTeam = teams.empty() ? -1 : teams.front();
+    played.deployed = std::make_shared<std::size_t>(0);
+    GameOptions options = optionsForMission(vfs_, interface_.strings(), *campaign_, number, played.deployed);
     played_ = played;
     return options;
 }

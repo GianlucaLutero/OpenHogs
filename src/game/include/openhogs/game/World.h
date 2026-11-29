@@ -221,6 +221,28 @@ public:
     int nationOf(int team) const;
     void setTeamNation(int team, int nation);
 
+    // --- The debug environment (openhogs --debug, apps/game/DebugTools) ---
+    // Changes that go round the rules, so a tester can try something at
+    // once instead of playing up to it. Normal play never calls them.
+
+    // The hogs of `team` take no harm (Hog::invulnerable) while `on`.
+    void debugSetInvulnerable(int team, bool on);
+    // Weapons are never used up while `on` (their own and the team's stock).
+    void debugSetInfiniteAmmo(bool on) { debugInfiniteAmmo_ = on; }
+    bool debugInfiniteAmmo() const { return debugInfiniteAmmo_; }
+    // Sets a living hog's health (at least 1: killing is for weapons).
+    void debugSetHealth(std::size_t hog, float health);
+    // Puts a living hog on the ground (or object) at `point`, standing.
+    void debugTeleport(std::size_t hog, const glm::vec3& point);
+    // Gives a hog every weapon OpenHogs has, as its own.
+    void debugGiveAllWeapons(std::size_t hog);
+    // Drops a crate with `weapon` by parachute over `point`, as an
+    // objective's reward comes (reported by the next update()).
+    void debugDropCrate(const glm::vec3& point, WeaponId weapon);
+    // Ends the match now with `winner` (none: a draw), reported by the
+    // next update() like a match played to the end.
+    void debugEndMatch(std::optional<int> winner);
+
 private:
     void handleAiming(std::size_t hogIndex, const PlayerInput& input, double seconds, std::vector<GameEvent>& events);
     void fire(std::size_t hogIndex, float power, std::vector<GameEvent>& events);
@@ -337,6 +359,7 @@ private:
     bool sighting_ = false;  // the active hog's player looks through the rifle sight
     // The wiki's explosives: mines put down this turn (the first does not
     // end it), and TNT burning while its hog gets away.
+    bool debugInfiniteAmmo_ = false;  // debugSetInfiniteAmmo
     int minesThisTurn_ = 0;
     bool chargeRetreat_ = false;
     std::vector<Mount> mounts_;

@@ -5,6 +5,14 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **Debug environment** (`openhogs --debug`): every map in one list, with
+  a free match or its campaign mission, who the computer plays and the
+  rules; in the match a free camera, overlays that show how the map is
+  built (collision boxes, object numbers, the object or tile at the middle
+  of the screen, crates, objectives, hogs' state), pause, slow motion and
+  single steps, cheats, an animation player, and **defect notes** written
+  in the game with F9 (with a screenshot and where they were taken) in
+  `debug/notes/`, listed in the game and gathered by `--debug-report`.
 - **Dubbed voices** in the language packs: from a localised PAL disc
   (French, German, Spanish or Italian) `openhogs-langpack` also takes
   every spoken line of the hogs, the sergeant and the Boot Camp's
