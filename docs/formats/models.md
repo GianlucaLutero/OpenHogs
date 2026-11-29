@@ -56,8 +56,16 @@ A-B-C and A-C-D (checked on `CRATE1`).
 - **Scale**: models are stored at twice the world scale: multiply by 0.5.
   With this factor crates rest exactly on the terrain.
 - **Axes**: model Y points **down** (PlayStation convention), world Y points
-  up, so Y is mirrored when placing a model. Without it trees are upside
-  down.
+  up, so Y is flipped when placing a model. Without it trees are upside
+  down. A model's **X runs along the map's Z** and its Z along the map's X
+  (found in block 28): only with X and Z swapped do a bridge's end ramps
+  (`BRID2_S`) continue its middle (`BRID2_C`) instead of standing across it,
+  and a windmill's sails (`WIN_SV`, `WIN_SH`, flat in the model's YZ plane)
+  sit on its wall exactly where the map puts them (336 units out, the
+  wall's half depth being 332). Flipping Y and swapping X and Z together is
+  a rotation, so models are no longer mirrored (decision 91).
+  `scene::modelAxesToWorld`. The hogs and their weapons are still drawn with
+  the Y flip alone (decision 186).
 - **Texture coordinates** are texel positions; OpenHogs divides
   `(u + 0.5)` by the texture width (and `v` likewise) to sample texel
   centres.

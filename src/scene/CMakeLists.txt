@@ -6,6 +6,7 @@
 #
 #   Geometry       - vertex and mesh types shared by the builders
 #   TerrainMesh    - triangles of the terrain, grouped by texture
+#   TerrainWater   - which textures are water, the flat water surface under the map
 #   ModelMesh      - triangles of a 3D model, grouped by texture (also
 #                    posed by a skeleton, for characters)
 #   CharacterLibrary - loads the hogs' skeleton, animations, models and
@@ -29,7 +30,8 @@ add_library(openhogs_scene STATIC
     src/SkyDome.cpp
     src/Particles.cpp
     src/ModelMesh.cpp
-    src/TerrainMesh.cpp)
+    src/TerrainMesh.cpp
+    src/TerrainWater.cpp)
 
 add_library(OpenHogs::scene ALIAS openhogs_scene)
 

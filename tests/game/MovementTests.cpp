@@ -178,8 +178,9 @@ TEST_CASE("IdleAnimator: any other animation gives way to standing", "[game][idl
 }
 
 // Only real, visible objects may block hogs: hogs themselves and objects
-// without a model are left out, and box sizes (stored in 64-unit steps)
-// become half sizes in world units.
+// without a model are left out, and box sizes (stored in 64-unit steps,
+// along the model's own axes, whose X runs along the map's Z) become half
+// sizes in world units, X and Z swapped as the model is drawn.
 TEST_CASE("MapCollision: boxes come from the map's objects", "[game][collision]") {
     auto crate = makeObject("CRATE1", 100, 200, 300);
     crate.boxSizeX = 3;
@@ -197,7 +198,7 @@ TEST_CASE("MapCollision: boxes come from the map's objects", "[game][collision]"
 
     REQUIRE(boxes.size() == 1);
     checkClose(boxes[0].centre, {100, 200, 300});
-    checkClose(boxes[0].halfSize, {96, 96, 128});
+    checkClose(boxes[0].halfSize, {128, 96, 96});
     CHECK(boxes[0].yawRadians == Approx(glm::half_pi<float>()));
 }
 

@@ -1,8 +1,9 @@
 // MapRenderer.h
 //
 // Draws a scene::MapScene with OpenGL: the sky dome, the terrain, the
-// placed objects and markers for logical objects (hog start positions),
-// in the level's distance fog.
+// placed objects, the see-through water surface (scene/TerrainWater.h)
+// and markers for logical objects (hog start positions), in the level's
+// distance fog.
 //
 // Construction uploads every texture and mesh to the GPU once; draw() then
 // only binds and draws. Create it after the OpenGL context and destroy it
@@ -28,6 +29,7 @@ namespace openhogs::render {
 struct DrawOptions {
     bool showObjects = true;
     bool showMarkers = true;
+    double seconds = 0.0;  // time since the map was shown: slides the water's picture
 };
 
 class MapRenderer {
@@ -72,12 +74,17 @@ private:
     const GlTexture& textureOrFallback(const std::vector<GlTexture>& textures, std::uint32_t index) const;
     void drawParts(const std::vector<GpuPart>& parts, const std::vector<GlTexture>& textures) const;
     void drawSky(const Camera& camera) const;
+    void drawWater(double seconds) const;
 
     std::unique_ptr<GlShaderProgram> shader_;
     std::unique_ptr<GlTexture> whiteTexture_;  // for markers and missing textures
 
     std::vector<GlTexture> terrainTextures_;
     std::vector<GpuPart> terrain_;
+    // The water surface (empty on dry maps), its picture and its tint.
+    std::vector<GpuPart> water_;
+    std::vector<GlTexture> waterTexture_;
+    glm::vec4 waterTint_{1.0f};
 
     std::vector<GlTexture> modelTextures_;
     std::map<std::string, std::vector<GpuPart>> models_;

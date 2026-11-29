@@ -5,6 +5,15 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **Maps as the original builds them**: terrain tiles turned the way the
+  PC's renderer turns them, so paths, shores and snow join without jagged
+  edges; **water** as the original draws it, one flat see-through surface
+  under the map showing through rivers and lakes, instead of tiles that
+  follow the ground's steps; map objects no longer mirrored, so bridge
+  ramps join their bridges and windmill sails sit on their walls.
+- **`openhogs-mapaudit`**: reports how every map is built (floating, sunk,
+  missing and tilted objects, broken models, the terrain's water and
+  orientations), with a gallery of fixed views of each map.
 - **Debug environment** (`openhogs --debug`): every map in one list, with
   a free match or its campaign mission, who the computer plays and the
   rules; in the match a free camera, overlays that show how the map is

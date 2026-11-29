@@ -20,7 +20,7 @@
 # read from the player's own installation.
 
 set(OPENHOGS_PROGRAMS
-    openhogs openhogs-mapviewer openhogs-characterviewer openhogs-soundtest
+    openhogs openhogs-mapviewer openhogs-mapaudit openhogs-characterviewer openhogs-soundtest
     openhogs-extract openhogs-text openhogs-langpack)
 foreach(program IN LISTS OPENHOGS_PROGRAMS)
     if(TARGET ${program})

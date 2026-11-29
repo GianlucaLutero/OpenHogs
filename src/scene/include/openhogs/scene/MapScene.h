@@ -7,6 +7,7 @@
 //     Maps/<NAME>.MAD   object models       -> models
 //     Maps/<NAME>.MTD   object textures     -> modelTextures
 //     Maps/<NAME>.POG   object placement    -> objects and markers
+//     Language/Tims/wat02.tim  the water's picture (maps with water)
 //
 // Because the files come from the virtual file system, content packs can
 // replace any of them (e.g. new textures) without touching the game.
@@ -18,8 +19,10 @@
 #include "openhogs/formats/TimImage.h"
 #include "openhogs/scene/Geometry.h"
 #include "openhogs/scene/MapColours.h"
+#include "openhogs/scene/TerrainWater.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,6 +41,13 @@ struct MapScene {
 
     Mesh terrain;
     std::vector<formats::RgbaImage> terrainTextures;  // index = PTG texture index
+    std::vector<TextureWater> terrainWater;            // index = PTG texture index
+
+    // The flat water surface under the map (TerrainWater.h), if it has
+    // water, and its picture (Language/Tims/wat02.tim).
+    std::optional<WaterSurface> water;
+    Mesh waterMesh;
+    formats::RgbaImage waterTexture;
 
     std::map<std::string, Mesh> models;              // by upper-case model name
     std::vector<formats::RgbaImage> modelTextures;   // index = FAC texture index
@@ -57,6 +67,12 @@ struct MapScene {
 
 // Converts an object's position and rotation into a model -> world matrix.
 glm::mat4 objectTransform(const formats::MapObject& object);
+
+// The part of objectTransform that turns a map model's own axes into the
+// world's: half the size, Y up instead of down, X and Z swapped (a model's
+// X runs along the map's Z). An object's collision box, given along the
+// model's own axes, is swapped the same way (game/MapCollision.h).
+glm::mat4 modelAxesToWorld();
 
 // Loads a map by name ("CAMP", case-insensitive). Throws std::runtime_error
 // if the terrain itself is missing or invalid; smaller problems end up in

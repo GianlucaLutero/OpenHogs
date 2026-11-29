@@ -60,8 +60,9 @@ std::vector<Pickup> findPickups(const std::vector<formats::MapObject>& objects) 
         pickup.object = index;
         pickup.centre = {object.x, object.y, object.z};
         const float half = formats::kBoxSizeUnit / 2.0f;
-        pickup.halfSize = {std::max<float>(object.boxSizeX, 1) * half, std::max<float>(object.boxSizeY, 1) * half,
-                           std::max<float>(object.boxSizeZ, 1) * half};
+        // Model axes to world axes: X and Z swapped (scene::modelAxesToWorld).
+        pickup.halfSize = {std::max<float>(object.boxSizeZ, 1) * half, std::max<float>(object.boxSizeY, 1) * half,
+                           std::max<float>(object.boxSizeX, 1) * half};
         pickup.model = model;
         pickup.amount = object.scriptParams[1];
         const int item = object.scriptParams[0];

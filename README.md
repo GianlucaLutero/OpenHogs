@@ -93,7 +93,8 @@ animations.
 | video analysis: `video-physics` | ✅ done | What the footage and the executable say about movement (docs/video/physics.md): the executable moves hogs by the control's amount and only steps the animations from it; hurt hogs run with the wounded cycles (25 health or less, 10 or less); jump recovery and the rigid-body landing noted; running, turning and jumping could not be measured frame by frame from the footage |
 | video analysis: `video-weapons` | ✅ done | What the footage, the manual and the executable say about weapons (docs/video/weapons.md): airstrikes and special ops choose their spot with a crosshair on a view high over the map, the airship (AIRSHIP1) comes in along a way the player turns and drops its bombs along its course; hogs inside buildings and vehicles are labelled with the object's name and health; a hurt hog's label runs its health down |
 | `pal-dubbing` | ✅ done | The PlayStation's XA speech decoded (`formats::XaAudio`) and mapped line by line onto the PC's speech files; `openhogs-langpack` puts the dubbed voices of a localised PAL disc (SLES-02766 to 02769) in the language pack (found and checked on the European disc; not yet tried on a localised one). A localised PC CD (`.bin`, `.iso`, `.mdf`) gives its text, pictures, films and dubbed speech directly: tried on the Italian PC release |
-| phase 7: `debug-environment` | 🔍 in review | The debug environment (`openhogs --debug`, [docs/debug-environment.md](docs/debug-environment.md)): every map in one list with quick choices (free match or its campaign mission, who the computer plays, PC/PS1 rules, hogs per team); in the match a free camera, overlays (collision boxes, object numbers, the object or tile at the middle of the screen, crates and objectives, hogs' state), pause, slow motion and single steps, cheats (infinite health and ammo, all weapons, health, teleport, crates, win or lose now, the computer taking over a team), an animation player for the 93 animations, and defect notes written in the game with F9 (category, severity, text, screenshot and the game's context) in `debug/notes/`, with an in-game list and a report (`--debug-report`) |
+| phase 7: `debug-environment` | ✅ done | The debug environment (`openhogs --debug`, [docs/debug-environment.md](docs/debug-environment.md)): every map in one list with quick choices (free match or its campaign mission, who the computer plays, PC/PS1 rules, hogs per team); in the match a free camera, overlays (collision boxes, object numbers, the object or tile at the middle of the screen, crates and objectives, hogs' state), pause, slow motion and single steps, cheats (infinite health and ammo, all weapons, health, teleport, crates, win or lose now, the computer taking over a team), an animation player for the 93 animations, and defect notes written in the game with F9 (category, severity, text, screenshot and the game's context) in `debug/notes/`, with an in-game list and a report (`--debug-report`) |
+| phase 7: `map-audit` | 🔍 in review | How the maps are built, checked against the PC renderer (`_d3d.dll`): terrain tiles turned the way the original turns them (the jagged borders between textures are gone), water as the original draws it (water colours in the textures' palettes, open water left as holes over one flat, see-through water surface at the map's lowest height), map models with their X and Z axes swapped (bridge ramps join their bridges, windmill sails sit on their walls, models no longer mirrored); `openhogs-mapaudit` reports every map's floating, sunk, missing and tilted objects, broken models and terrain, with a gallery of fixed views |
 
 ## Requirements
 
@@ -524,9 +525,9 @@ map. Everything is described in
 
 ### Exploring the maps in 3D
 
-`openhogs-mapviewer` shows any map of the game: terrain, textures, trees,
-buildings and the other objects, plus yellow markers on the hogs' start
-positions. Run it from the OpenHogs folder after the configuration step:
+`openhogs-mapviewer` shows any map of the game: terrain, textures, water,
+trees, buildings and the other objects, plus yellow markers on the hogs'
+start positions. Run it from the OpenHogs folder after the configuration step:
 
 ```sh
 # Windows
@@ -564,6 +565,22 @@ Controls:
 
 Because the viewer reads files through the content system, a texture or
 map pack enabled in `config/openhogs.ini` shows up in the viewer too.
+
+### Checking how the maps are built
+
+`openhogs-mapaudit` checks every map (or the ones named) and writes a report
+per map in `debug/mapaudit/` (outside git) plus a `summary.md`: objects whose
+model is missing, objects floating with nothing holding them up or sunk into
+the ground, objects outside the map or tilted, models with broken triangles
+or texture coordinates, and the terrain's orientations, water and walls.
+`--gallery` also saves five views of each map (from above and from the four
+sides, with the level's sky and no fog), the same every time, to compare before
+and after a change.
+
+```sh
+./build/bin/openhogs-mapaudit                  # every map
+./build/bin/openhogs-mapaudit --gallery KEEP   # one map, with its pictures
+```
 
 ### Watching the hogs
 
@@ -755,6 +772,8 @@ OpenHogs/
 │   ├── tools/extractor/  openhogs-extract command-line tool
 │   ├── tools/text/       openhogs-text: text tables <-> editable text
 │   ├── tools/langpack/   openhogs-langpack: language packs from the PlayStation disc
+│   ├── tools/mapaudit/   the map audit's checks
+│   ├── apps/mapaudit/    openhogs-mapaudit: map reports and gallery
 │   ├── apps/game/        openhogs: the game
 │   ├── apps/mapviewer/   openhogs-mapviewer application
 │   ├── apps/common/      window, screenshots and game-file opening shared by the apps

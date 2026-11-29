@@ -127,6 +127,7 @@ void MapViewer::run() {
         const float seconds = static_cast<float>(now - previous) / 1e9f;
         previous = now;
         updateCamera(seconds);
+        options_.seconds += seconds;  // the water's picture slides
 
         // The window can be resized: always draw at its current pixel size.
         window_.sizeInPixels(width_, height_);

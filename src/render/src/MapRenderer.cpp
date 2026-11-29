@@ -6,6 +6,8 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <cmath>
+
 
 namespace openhogs::render {
 
@@ -57,6 +59,12 @@ MapRenderer::MapRenderer(const scene::MapScene& scene) {
     }
 
     terrain_ = uploadMesh(scene.terrain);
+    if (scene.water) {
+        water_ = uploadMesh(scene.waterMesh);
+        waterTexture_.emplace_back(scene.waterTexture);
+        waterTexture_.back().setRepeat(true);
+        waterTint_ = scene.water->poison ? scene::kPoisonWaterTint : scene::kWaterTint;
+    }
     for (const auto& [name, mesh] : scene.models) {
         models_.emplace(name, uploadMesh(mesh));
     }
@@ -87,6 +95,26 @@ void MapRenderer::drawSky(const Camera& camera) const {
     glDepthMask(GL_FALSE);
     drawParts(sky_, skyTextures_);
     glDepthMask(GL_TRUE);
+}
+
+void MapRenderer::drawWater(double seconds) const {
+    // As the original: blended at the tint's opacity, after everything
+    // solid and without writing depth. Nothing lies under it (it is at the
+    // map's lowest height and the open-water tiles are not drawn), so it
+    // shows over the background: the fog's colour in a match, as the PC's
+    // renderer clears the screen with it.
+    const float slide = static_cast<float>(std::fmod(seconds * scene::kWaterScrollCellsPerSecond, 1.0));
+    shader_->setMatrix("uModel", glm::mat4(1.0f));
+    shader_->setVector("uTint", waterTint_);
+    shader_->setVector2("uUvOffset", glm::vec2(0.0f, -slide));  // the picture moves towards +Z
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    drawParts(water_, waterTexture_);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    shader_->setVector2("uUvOffset", glm::vec2(0.0f));
+    shader_->setVector("uTint", kNoTint);
 }
 
 void MapRenderer::addObject(const scene::ModelInstance& instance) {
@@ -152,6 +180,8 @@ void MapRenderer::draw(const Camera& camera, int width, int height, const DrawOp
             drawParts(models_.at(object.modelName), modelTextures_);
         }
     }
+
+    if (!water_.empty()) drawWater(options.seconds);
 
     if (options.showMarkers) {
         applyFog(*shader_, Fog{}, camera.position);  // markers stay visible from afar

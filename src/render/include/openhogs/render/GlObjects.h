@@ -40,6 +40,10 @@ public:
     // Smooth (bilinear) instead of sharp pixels when magnified.
     void setSmooth(bool smooth);
 
+    // Texture coordinates past 0..1 repeat the picture instead of
+    // stretching its edge (a picture that slides across a surface).
+    void setRepeat(bool repeat);
+
 private:
     GLuint id_ = 0;
 };
@@ -93,6 +97,7 @@ public:
     void use() const;
     void setMatrix(const char* name, const glm::mat4& value) const;
     void setVector(const char* name, const glm::vec4& value) const;
+    void setVector2(const char* name, const glm::vec2& value) const;
     void setInt(const char* name, int value) const;
 
 private:
