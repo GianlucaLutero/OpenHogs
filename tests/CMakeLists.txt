@@ -86,6 +86,8 @@ add_executable(openhogs_tests
     ui/NameEntryTests.cpp
     debug/DefectNoteTests.cpp
     debug/DebugToolsTests.cpp
+    mapaudit/MapAuditTests.cpp
+    scene/TerrainWaterTests.cpp
     langpack/LangpackTests.cpp)
 
 target_include_directories(openhogs_tests PRIVATE support)
@@ -99,6 +101,7 @@ target_link_libraries(openhogs_tests PRIVATE
     OpenHogs::game
     OpenHogs::ui
     OpenHogs::debug
+    OpenHogs::mapaudit
     OpenHogs::video
     OpenHogs::langpack
     Catch2::Catch2WithMain)

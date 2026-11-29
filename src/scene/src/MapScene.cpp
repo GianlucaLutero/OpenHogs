@@ -58,10 +58,62 @@ formats::RgbaImage decodeOrPlaceholder(std::span<const std::byte> tim, const std
     }
 }
 
+// The water's picture: the PC loads wat01 and wat02 first of all ground
+// textures; the water surface's texture coordinates point at the second.
+constexpr const char* kWaterPictures[] = {"language/tims/wat02.tim", "language/tims/wat01.tim"};
+
+void loadWaterPicture(const core::VirtualFileSystem& vfs, MapScene& scene) {
+    for (const char* path : kWaterPictures) {
+        if (!vfs.exists(path)) continue;
+        // A greyscale picture whose black (colour 0x0000) is opaque for the
+        // PC's loader (no water colours: afAddToGroundTextures2 type 0), not
+        // the PlayStation's usual "transparent": 0x8000 is opaque black here.
+        const auto opaqueBlack = [](std::uint16_t colour, std::size_t) -> std::uint16_t {
+            return colour == 0 ? std::uint16_t{0x8000} : colour;
+        };
+        scene.waterTexture = decodeOrPlaceholder(vfs.readFile(path), path, scene.warnings, opaqueBlack);
+        return;
+    }
+    scene.warnings.push_back("no water picture (language/tims/wat02.tim): water drawn plain");
+    scene.waterTexture = formats::RgbaImage{1, 1, {255, 255, 255, 255}};
+}
+
 void loadTerrain(const core::VirtualFileSystem& vfs, const std::string& base, const PaletteGrading& grading,
                  MapScene& scene) {
     const auto terrain = formats::MapTerrain::parse(vfs.readFile(base + ".pmg"));
-    scene.terrain = buildTerrainMesh(terrain);
+
+    // The textures first: their palettes say which are water.
+    if (!vfs.exists(base + ".ptg")) {
+        scene.warnings.push_back(base + ".ptg missing: terrain drawn without textures");
+    } else {
+        const auto data = vfs.readFile(base + ".ptg");
+        const auto images = formats::splitTextureTable(data);
+        for (std::size_t i = 0; i < images.size(); ++i) {
+            const std::string what = base + ".ptg texture " + std::to_string(i);
+            TextureWater kind = TextureWater::Dry;
+            try {
+                kind = classifyTerrainTexture(formats::timPalette(images[i]));
+            } catch (const std::exception& error) {
+                scene.warnings.push_back(what + ": " + error.what());
+            }
+            // The terrain has its whole palettes graded; a shore's water
+            // colours become transparent, so the water surface shows there.
+            const bool shore = kind == TextureWater::Shore;
+            const auto filter = [&grading, shore](std::uint16_t colour, std::size_t) -> std::uint16_t {
+                if (shore && isWaterColour(colour)) return 0;
+                return gradeColour(colour, grading);
+            };
+            scene.terrainTextures.push_back(decodeOrPlaceholder(images[i], what, scene.warnings, filter));
+            scene.terrainWater.push_back(kind);
+        }
+    }
+
+    scene.terrain = buildTerrainMesh(terrain, scene.terrainWater);
+    scene.water = findWaterSurface(terrain, scene.terrainWater);
+    if (scene.water) {
+        scene.waterMesh = buildWaterMesh(*scene.water);
+        loadWaterPicture(vfs, scene);
+    }
 
     // Bounds of every vertex, for the camera.
     glm::vec3 low(std::numeric_limits<float>::max());
@@ -74,19 +126,6 @@ void loadTerrain(const core::VirtualFileSystem& vfs, const std::string& base, co
     }
     scene.boundsMin = low;
     scene.boundsMax = high;
-
-    if (!vfs.exists(base + ".ptg")) {
-        scene.warnings.push_back(base + ".ptg missing: terrain drawn without textures");
-        return;
-    }
-    const auto data = vfs.readFile(base + ".ptg");
-    const auto images = formats::splitTextureTable(data);
-    // The terrain has its whole palettes graded.
-    const auto filter = [&grading](std::uint16_t colour, std::size_t) { return gradeColour(colour, grading); };
-    for (std::size_t i = 0; i < images.size(); ++i) {
-        scene.terrainTextures.push_back(
-            decodeOrPlaceholder(images[i], base + ".ptg texture " + std::to_string(i), scene.warnings, filter));
-    }
 }
 
 void loadModelTextures(const core::VirtualFileSystem& vfs, const std::string& base, const PaletteGrading& grading,
@@ -169,6 +208,22 @@ void loadObjects(const core::VirtualFileSystem& vfs, const std::string& base, Ma
 
 } // namespace
 
+glm::mat4 modelAxesToWorld() {
+    // Models are stored at twice the world scale, with Y pointing down
+    // (the PlayStation's convention) and with X and Z the other way round
+    // from the map: a model's X runs along the map's Z. Seen on the maps
+    // (block 28): a bridge's end ramps only join its middle, and a
+    // windmill's sails only sit on its wall, with X and Z swapped. Flipping
+    // Y and swapping X and Z together turn the model without mirroring it.
+    const float s = formats::kModelToWorldScale;
+    glm::mat4 axes(0.0f);
+    axes[0] = glm::vec4(0.0f, 0.0f, s, 0.0f);   // model X -> world Z
+    axes[1] = glm::vec4(0.0f, -s, 0.0f, 0.0f);  // model Y (down) -> world Y (up)
+    axes[2] = glm::vec4(s, 0.0f, 0.0f, 0.0f);   // model Z -> world X
+    axes[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+    return axes;
+}
+
 glm::mat4 objectTransform(const formats::MapObject& object) {
     glm::mat4 transform(1.0f);
     transform = glm::translate(transform, glm::vec3(object.x, object.y, object.z));
@@ -177,11 +232,7 @@ glm::mat4 objectTransform(const formats::MapObject& object) {
     transform = glm::rotate(transform, angleToRadians(object.angleY), glm::vec3(0, 1, 0));
     transform = glm::rotate(transform, angleToRadians(object.angleX), glm::vec3(1, 0, 0));
     transform = glm::rotate(transform, angleToRadians(object.angleZ), glm::vec3(0, 0, 1));
-    // Models are stored at twice the world scale and with Y pointing down
-    // (PlayStation convention), so Y is also mirrored here.
-    transform = glm::scale(transform, glm::vec3(formats::kModelToWorldScale, -formats::kModelToWorldScale,
-                                                formats::kModelToWorldScale));
-    return transform;
+    return transform * modelAxesToWorld();
 }
 
 MapScene loadMapScene(const core::VirtualFileSystem& vfs, std::string_view mapName, const PaletteGrading& grading) {

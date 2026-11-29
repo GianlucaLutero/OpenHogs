@@ -65,6 +65,20 @@ const Rgba& paletteColor(const std::vector<Rgba>& palette, std::size_t index) {
 
 } // namespace
 
+std::vector<std::uint16_t> timPalette(std::span<const std::byte> data) {
+    core::BinaryReader reader(data);
+    if (reader.readU32() != kTimMagic) {
+        throw core::FormatError("Not a TIM image: wrong magic number");
+    }
+    if ((reader.readU32() & kHasPaletteFlag) == 0) return {};
+    reader.skip(4 + 4);  // block length, position in video memory
+    const std::uint16_t colorsPerRow = reader.readU16();
+    reader.skip(2);      // rows: only the first is used, as by decodeTim
+    std::vector<std::uint16_t> colours;
+    for (std::uint16_t i = 0; i < colorsPerRow; ++i) colours.push_back(reader.readU16());
+    return colours;
+}
+
 RgbaImage decodeTim(std::span<const std::byte> data) {
     return decodeTim(data, PaletteFilter{});
 }

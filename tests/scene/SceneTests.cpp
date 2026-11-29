@@ -45,31 +45,23 @@ TEST_CASE("Terrain samples are placed with rows going towards -Z", "[scene][terr
 }
 
 // Tile textures are rotated and flipped to hide repetition; paths and
-// shorelines only line up across tiles when these flags are applied right.
+// shorelines only line up across tiles when these flags are applied as the
+// PC renderer applies them (_d3d.dll FUN_10001000): flip first, then the
+// quarter turns, each moving the corners' coordinates one place on. A turn
+// the wrong way round leaves the map's borders between textures jagged.
 TEST_CASE("Tile texture coordinates follow the flip and rotation flags", "[scene][terrain]") {
     using formats::TileOrientation::FlipX;
     using formats::TileOrientation::Rotate180;
     using formats::TileOrientation::Rotate90;
+    using UV = std::array<glm::vec2, 4>;  // (c, r), (c+1, r), (c, r+1), (c+1, r+1)
 
-    const auto plain = scene::tileTextureCoordinates(0);
-    CHECK(plain[0] == glm::vec2(0, 0));
-    CHECK(plain[3] == glm::vec2(1, 1));
-
-    const auto flipped = scene::tileTextureCoordinates(FlipX);
-    CHECK(flipped[0] == glm::vec2(1, 0));
-
-    // A quarter turn moves each corner's texture coordinate one step around
-    // the tile; four quarter turns (90 + 180 + 90) would be the identity.
-    const auto quarter = scene::tileTextureCoordinates(Rotate90);
-    CHECK(quarter[0] == glm::vec2(1, 0));
-    CHECK(quarter[1] == glm::vec2(1, 1));
-
-    const auto half = scene::tileTextureCoordinates(Rotate180);
-    CHECK(half[0] == glm::vec2(1, 1));
-    CHECK(half[3] == glm::vec2(0, 0));
-
-    const auto threeQuarters = scene::tileTextureCoordinates(Rotate90 | Rotate180);
-    CHECK(threeQuarters[0] == glm::vec2(0, 1));
+    CHECK(scene::tileTextureCoordinates(0) == UV{glm::vec2(0, 0), {1, 0}, {0, 1}, {1, 1}});
+    CHECK(scene::tileTextureCoordinates(FlipX) == UV{glm::vec2(1, 0), {0, 0}, {1, 1}, {0, 1}});
+    CHECK(scene::tileTextureCoordinates(Rotate90) == UV{glm::vec2(0, 1), {0, 0}, {1, 1}, {1, 0}});
+    CHECK(scene::tileTextureCoordinates(Rotate180) == UV{glm::vec2(1, 1), {0, 1}, {1, 0}, {0, 0}});
+    CHECK(scene::tileTextureCoordinates(Rotate90 | Rotate180) == UV{glm::vec2(1, 0), {1, 1}, {0, 0}, {0, 1}});
+    // Flipped and turned: the flip comes first.
+    CHECK(scene::tileTextureCoordinates(FlipX | Rotate90) == UV{glm::vec2(1, 1), {1, 0}, {0, 1}, {0, 0}});
 }
 
 // Every tile is drawn as two triangles, grouped by texture so the renderer
@@ -112,8 +104,9 @@ TEST_CASE("Model mesh splits quads and normalises texture coordinates", "[scene]
 }
 
 // Objects are placed with: world position, yaw in 1/4096 turns, model
-// scale 0.5 and Y mirrored (models are stored Y-down). Without the mirror,
-// trees are drawn upside down.
+// scale 0.5, Y flipped (models are stored Y-down: without the flip, trees
+// are drawn upside down) and X and Z swapped (a model's X runs along the
+// map's Z: without the swap, bridge ramps stand across their bridges).
 TEST_CASE("Object transform places, turns, scales and flips models", "[scene][objects]") {
     formats::MapObject object;
     object.x = 1000;
@@ -126,8 +119,10 @@ TEST_CASE("Object transform places, turns, scales and flips models", "[scene][ob
 
     CHECK(rounded(apply({0, 0, 0})) == glm::ivec3(1000, 200, -500));
     CHECK(rounded(apply({0, -100, 0})) == glm::ivec3(1000, 250, -500));  // model "up" is -Y
-    // +X in the model, turned a quarter turn around Y, points to -Z.
-    CHECK(rounded(apply({100, 0, 0})) == glm::ivec3(1000, 200, -550));
+    // +X in the model is +Z on the map, which a quarter turn takes to +X;
+    // the model's +Z is the map's +X, turned to -Z.
+    CHECK(rounded(apply({100, 0, 0})) == glm::ivec3(1050, 200, -500));
+    CHECK(rounded(apply({0, 0, 100})) == glm::ivec3(1000, 200, -550));
 }
 
 // --- Loading a whole map -------------------------------------------------------

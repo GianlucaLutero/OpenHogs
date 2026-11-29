@@ -43,4 +43,10 @@ using PaletteFilter = std::function<std::uint16_t(std::uint16_t colour, std::siz
 // passed through `filter`. Direct-colour images are left as they are.
 RgbaImage decodeTim(std::span<const std::byte> data, const PaletteFilter& filter);
 
+// The first row of a TIM's palette as the raw 16-bit PlayStation colours
+// (bit 15 is the "semi-transparent" flag, which the original's map
+// textures use to mark water). Empty for images without a palette.
+// Throws core::FormatError if it is not a valid TIM.
+std::vector<std::uint16_t> timPalette(std::span<const std::byte> data);
+
 } // namespace openhogs::formats

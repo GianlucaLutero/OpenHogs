@@ -51,7 +51,9 @@ std::vector<CollisionBox> collisionBoxes(const std::vector<formats::MapObject>& 
         CollisionBox box;
         box.centre = {object.x, object.y, object.z};
         const float half = formats::kBoxSizeUnit / 2.0f;
-        box.halfSize = {object.boxSizeX * half, object.boxSizeY * half, object.boxSizeZ * half};
+        // The sizes are along the model's own axes, whose X runs along the
+        // map's Z (scene::modelAxesToWorld): swapped into the world's.
+        box.halfSize = {object.boxSizeZ * half, object.boxSizeY * half, object.boxSizeX * half};
         box.yawRadians = angleToRadians(object.angleY);
         box.object = index;
         boxes.push_back(box);

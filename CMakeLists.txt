@@ -42,12 +42,14 @@ add_subdirectory(src/scene)     # map data turned into renderable geometry (no G
 add_subdirectory(src/game)      # match state and rules: world, hogs, camera, fixed timestep
 add_subdirectory(src/ui)        # menus, HUD and text layout (no drawing code)
 add_subdirectory(src/debug)     # the debug environment's logic: notes, free camera, map list
+add_subdirectory(src/tools/mapaudit)   # the map audit's checks (openhogs-mapaudit)
 
 if(OPENHOGS_BUILD_VIEWER)
     add_subdirectory(third_party/glad)        # OpenGL function loader
     add_subdirectory(src/render)              # OpenGL renderer and camera
     add_subdirectory(src/apps/common)         # window and screenshots shared by the SDL apps
     add_subdirectory(src/apps/mapviewer)      # openhogs-mapviewer application
+    add_subdirectory(src/apps/mapaudit)       # openhogs-mapaudit: map reports and gallery
     add_subdirectory(src/apps/characterviewer) # openhogs-characterviewer application
     add_subdirectory(src/apps/soundtest)      # openhogs-soundtest application
     add_subdirectory(src/apps/game)           # openhogs: the game

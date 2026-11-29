@@ -12,8 +12,10 @@
 
 #include "openhogs/formats/MapTerrain.h"
 #include "openhogs/scene/Geometry.h"
+#include "openhogs/scene/TerrainWater.h"
 
 #include <array>
+#include <vector>
 
 namespace openhogs::scene {
 
@@ -26,7 +28,10 @@ glm::vec3 terrainSamplePosition(const formats::TerrainBlock& block, int column, 
 std::array<glm::vec2, 4> tileTextureCoordinates(std::uint8_t orientation);
 
 // Two triangles per tile, grouped by the tile's PTG texture index.
-// Brightness comes from the baked shading stored with each sample.
-Mesh buildTerrainMesh(const formats::MapTerrain& terrain);
+// Brightness comes from the baked shading stored with each sample. Tiles
+// whose texture is open water (`waterKinds`, one per PTG texture; see
+// TerrainWater.h) are left out, as the original leaves them out: the flat
+// water surface shows through instead.
+Mesh buildTerrainMesh(const formats::MapTerrain& terrain, const std::vector<TextureWater>& waterKinds = {});
 
 } // namespace openhogs::scene

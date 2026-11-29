@@ -986,6 +986,7 @@ void Game::drawScene(int width, int height) {
 
     render::DrawOptions options;
     options.showMarkers = false;  // the hogs themselves stand where the markers were
+    options.seconds = world_.timeSeconds();  // the water's picture slides with the match
     mapRenderer_->draw(camera, width, height, options);
 
     for (std::size_t i = 0; i < world_.hogs().size(); ++i) {

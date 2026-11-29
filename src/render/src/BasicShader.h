@@ -7,7 +7,9 @@
 // the fog colour with the distance from the eye (see Fog.h; uFogRange.x is
 // the start, .y the end, and an end not past the start means no fog).
 // Fully transparent texels are discarded: that is how the game cuts out
-// tree leaves, fences and similar shapes.
+// tree leaves, fences and similar shapes. The output's alpha is the tint's,
+// for see-through surfaces drawn with blending (the water). uUvOffset
+// slides the texture coordinates (the water's moving picture).
 
 #pragma once
 
@@ -24,6 +26,7 @@ layout(location = 2) in float inBrightness;
 
 uniform mat4 uModel;
 uniform mat4 uViewProjection;
+uniform vec2 uUvOffset;  // slides the texture (the water); 0 for everything else
 
 out vec2 uv;
 out float brightness;
@@ -32,7 +35,7 @@ out vec3 worldPosition;
 void main() {
     vec4 world = uModel * vec4(inPosition, 1.0);
     gl_Position = uViewProjection * world;
-    uv = inUv;
+    uv = inUv + uUvOffset;
     brightness = inBrightness;
     worldPosition = world.xyz;
 }

@@ -55,6 +55,13 @@ void GlTexture::setSmooth(bool smooth) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
 }
 
+void GlTexture::setRepeat(bool repeat) {
+    glBindTexture(GL_TEXTURE_2D, id_);
+    const GLint wrap = repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+}
+
 void GlTexture::bind() const {
     glBindTexture(GL_TEXTURE_2D, id_);
 }
@@ -202,6 +209,10 @@ void GlShaderProgram::use() const {
 
 void GlShaderProgram::setMatrix(const char* name, const glm::mat4& value) const {
     glUniformMatrix4fv(glGetUniformLocation(id_, name), 1, GL_FALSE, glm::value_ptr(value));
+}
+
+void GlShaderProgram::setVector2(const char* name, const glm::vec2& value) const {
+    glUniform2fv(glGetUniformLocation(id_, name), 1, glm::value_ptr(value));
 }
 
 void GlShaderProgram::setVector(const char* name, const glm::vec4& value) const {

@@ -39,7 +39,7 @@ Tile (16 bytes):
 | `uint8` | type: bits 0-4 surface (0 mud, 1 grass, 2 metal, 3 wood, 4 water, 5 stone, 6 rock, 7 sand, 8 ice, 9 snow, 10 quagmire, 11 lava), bit 5 water, bit 6 mine, bit 7 wall |
 | `uint8` | slip direction (walls) |
 | `int16` | always 0 |
-| `uint8` | orientation: 1 = flip X, 2 = rotate 90°, 4 = rotate 180° |
+| `uint8` | orientation: 1 = flip X, 2 = rotate 90°, 4 = rotate 180° (see below) |
 | `uint32` | texture index into the PTG |
 | `uint8` | always 0 |
 
@@ -53,6 +53,35 @@ against 500+ for the alternatives).
 
 **Lighting (verified visually).** Dividing the baked lighting by 255 gives
 colours close to the original; dividing by 128 over-exposes the textures.
+
+**Tile orientation (from the PC renderer, block 28).** `_d3d.dll`
+(`afAdjustMapTile`, `afSetMap`) keeps the flags as a quarter-turn count
+`(orientation >> 1) & 3` and a flip `orientation & 1`, and FUN_10001000
+applies them to the tile's four texture corners kept in order round the
+tile (top-left, top-right, bottom-right, bottom-left): the flip first swaps
+left and right, then each quarter turn moves every corner's coordinate one
+place on (the top-left corner takes the bottom-left's). OpenHogs turned the
+other way before, which left every border between textures jagged where
+tiles are turned by 90° or 270° (KEEP's paths and frozen river).
+The tiles' corners map to the renderer's grid as: entry `row' + column × 65`
+with `row' = 63 − row` (the renderer's Z grows the way OpenHogs' does), and
+the triangles are split along the same diagonal.
+
+**Water (from the PC renderer, block 28).** Water is in the textures, not
+the tile flags: a palette colour with bit 15 (the PlayStation's
+"semi-transparent" bit) is water. `afAddToGroundTextures2` sorts each
+texture: no such colour = dry; some = a shore, whose water pixels become
+transparent; all = open water, whose tiles the terrain loop does not draw
+at all (texture type 2). Under the map lies one flat water surface
+(FUN_1000b330, drawn by FUN_1000b440): a grid of 33 × 33 vertices 1024 apart
+over the whole map, each cell showing `wat02.tim` once (a dark grey
+picture: its black is opaque), coloured 0x808484FF (blue, half
+transparent) or 0x8000FF00 (green) on maps with lava, its vertices sliding
+4 units along Z every frame. Its height is the lowest height of the map
+(`afSetMap` keeps the minimum); the grid's inner vertices are 256 lower than
+its border, which OpenHogs leaves out (decision 185). The exe halves the
+heights before passing them and the renderer doubles them back, so they are
+the file's. `scene/TerrainWater.h`.
 
 ## PTG: terrain textures
 
@@ -100,7 +129,10 @@ at offset 59, `CAMP.POG` has tutorial script types 20 and 23 at offset 60,
 and the hogs' flags at offset 88 are 01 ("player").
 
 **Collision boxes (verified).** Comparing the three sizes at offset 48
-with the models gives a box in steps of 64 world units, stored Z first:
+with the models gives a box in steps of 64 world units, along the model's
+own axes and stored Z first (the model's X, which runs along the map's Z,
+see models.md, is the last; `game::collisionBoxes` swaps them into the
+map's axes as the model is drawn):
 a crate of 190 × 191 × 253 units has (4, 3, 3), a wall 64 × 512 × 2176 has
 (32, 8, 1), a bridge deck 1024 × 64 × 511 has (8, 1, 16). The box is centred
 on the object's position and turns with its Y angle. For trees it covers
