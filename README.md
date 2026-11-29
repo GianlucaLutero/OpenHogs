@@ -92,7 +92,8 @@ animations.
 | video analysis: `video-ui` | ✅ done | Part 1 (done): the labels over the hogs as the PC executable draws them and the footage shows: every hog on the screen, name and rank in turn, heart and health, in its nation's colour and the original's narrow letters, fading in while the camera stands still, moved beside its hog with an arrow when labels would overlap; match messages in the original's tall letters. Part 2 (done): the pause menu on the original's framed panel with the volume bars and the speech switch, the instruments sliding along the executable's curve, the loading bar under the briefing |
 | video analysis: `video-physics` | ✅ done | What the footage and the executable say about movement (docs/video/physics.md): the executable moves hogs by the control's amount and only steps the animations from it; hurt hogs run with the wounded cycles (25 health or less, 10 or less); jump recovery and the rigid-body landing noted; running, turning and jumping could not be measured frame by frame from the footage |
 | video analysis: `video-weapons` | ✅ done | What the footage, the manual and the executable say about weapons (docs/video/weapons.md): airstrikes and special ops choose their spot with a crosshair on a view high over the map, the airship (AIRSHIP1) comes in along a way the player turns and drops its bombs along its course; hogs inside buildings and vehicles are labelled with the object's name and health; a hurt hog's label runs its health down |
-| `pal-dubbing` | 🔍 in review | The PlayStation's XA speech decoded (`formats::XaAudio`) and mapped line by line onto the PC's speech files; `openhogs-langpack` puts the dubbed voices of a localised PAL disc (SLES-02766 to 02769) in the language pack (found and checked on the European disc; not yet tried on a localised one). A localised PC CD (`.bin`, `.iso`, `.mdf`) gives its text, pictures, films and dubbed speech directly: tried on the Italian PC release |
+| `pal-dubbing` | ✅ done | The PlayStation's XA speech decoded (`formats::XaAudio`) and mapped line by line onto the PC's speech files; `openhogs-langpack` puts the dubbed voices of a localised PAL disc (SLES-02766 to 02769) in the language pack (found and checked on the European disc; not yet tried on a localised one). A localised PC CD (`.bin`, `.iso`, `.mdf`) gives its text, pictures, films and dubbed speech directly: tried on the Italian PC release |
+| phase 7: `debug-environment` | 🔍 in review | The debug environment (`openhogs --debug`, [docs/debug-environment.md](docs/debug-environment.md)): every map in one list with quick choices (free match or its campaign mission, who the computer plays, PC/PS1 rules, hogs per team); in the match a free camera, overlays (collision boxes, object numbers, the object or tile at the middle of the screen, crates and objectives, hogs' state), pause, slow motion and single steps, cheats (infinite health and ammo, all weapons, health, teleport, crates, win or lose now, the computer taking over a team), an animation player for the 93 animations, and defect notes written in the game with F9 (category, severity, text, screenshot and the game's context) in `debug/notes/`, with an in-game list and a report (`--debug-report`) |
 
 ## Requirements
 
@@ -317,10 +318,11 @@ build\bin\Release\openhogs.exe --map ESTU
 | `--map <name>` | skip the menus and play this map; `--list-maps` prints the maps |
 | `--hog <n>` | hog to start on (1 = the first hog of the map) |
 | `--arrival <title>` | with `--map`: open the match as a campaign mission does, the squads coming down by parachute under `<title>` (Enter skips) |
-| `--computer others` / `--computer all` | with `--map`: the computer plays every team but the first, or every team (to watch a match) |
+| `--computer others` / `--computer all` / `--computer none` | with `--map`: the computer plays every team but the first, every team (to watch a match) or none |
+| `--debug` | the debug environment: a list of every map instead of the menus and the debug tools in the match; with `--map` or `--mission <n>` straight to a map or campaign mission; `--debug-report` gathers the notes (see *Testing every map* below) |
 | `--no-sound` | play without sound |
 | `--rules pc` / `--rules ps1` | the PC's or the PlayStation's rules for this run (instead of `[Game] Version`) |
-| `--screenshot <file>` | save the match (or, without `--map`, the menu) as an image and exit; `--seconds <s>` lets it run for a while first, `--auto-walk` makes the active hog run meanwhile, `--weapon <n>` and `--fire-at <s>` make it pick its n-th weapon and fire, `--pause` shows the pause menu, `--menu-keys down,enter` presses menu keys first |
+| `--screenshot <file>` | save the match (or, without `--map`, the menu) as an image and exit; `--seconds <s>` lets it run for a while first, `--auto-walk` makes the active hog run meanwhile, `--weapon <n>` and `--fire-at <s>` make it pick its n-th weapon and fire, `--pause` shows the pause menu, `--menu-keys down,enter` presses menu keys first, `--debug-keys F3,F1` presses keys in a debug match first |
 | `--game <folder>` / `--config <file>` / `--size <W>x<H>` | as for the other programs |
 
 The keys below are the defaults; OPTIONS → CONTROLS changes them.
@@ -495,6 +497,30 @@ since that file is original text.
 Not converted yet: newspapers, cards and title screens (their `.MGL`
 picture format is still unknown, see
 [`docs/formats/psx-disc.md`](docs/formats/psx-disc.md)).
+
+### Testing every map (debug environment)
+
+`openhogs --debug` opens a list of every map instead of the menus; pick one,
+choose a free match or its campaign mission, who the computer plays and the
+rules, and START. In the match the F keys add the debug tools:
+
+| Key | |
+|-----|--|
+| F1 | debug menu (overlays one by one, cheats, animation player, notes, report) |
+| F2 | free camera (WASD, Q/E, Shift, arrows or right mouse) |
+| F3 | overlays: collision boxes, object numbers, what is at the middle of the screen, crates and objectives, hogs' state |
+| F5 / F6 / F7 | pause / one step / speed x1, x1/2, x1/4 |
+| F8 | teleport the hog to the point looked at |
+| F9 | **write a defect note**: category, severity and a line of text; the screenshot, the map, the camera, the hog and the object or tile looked at are saved with it |
+| F10 | notes list: Enter flies there, R marks resolved |
+| F11 | next animation on the hog in play |
+
+The notes go to `debug/notes/` next to the `config/` folder (never committed:
+the screenshots show the game's graphics), one Markdown file per day and map;
+`openhogs --debug-report` gathers them into `debug/notes/report.md`. Also
+`openhogs --debug --map KEEP` or `--debug --mission 7` to go straight to a
+map. Everything is described in
+[docs/debug-environment.md](docs/debug-environment.md).
 
 ### Exploring the maps in 3D
 
@@ -711,8 +737,9 @@ OpenHogs/
 ├── content/              replaceable content: packs, languages (see content/README.md)
 │   ├── packs/_template/  starting point for a new pack
 │   └── translations/     hand-written translations used by openhogs-langpack
-├── docs/                 architecture notes
-│   └── formats/          one page per original file format
+├── docs/                 architecture notes, the debug environment (debug-environment.md)
+│   ├── formats/          one page per original file format
+│   └── video/            what footage of the original shows
 ├── src/
 │   ├── core/             binary reading, INI files, virtual file system
 │   ├── content/          config, content packs, pack selection
@@ -723,6 +750,7 @@ OpenHogs/
 │   ├── scene/            maps and posed hogs turned into triangles (no GPU code)
 │   ├── game/             match state and rules: world, hogs, camera, fixed timestep
 │   ├── ui/               menus, HUD and text layout logic (no drawing code)
+│   ├── debug/            the debug environment's logic: defect notes, free camera, map list
 │   ├── render/           OpenGL 3.3 renderer and camera
 │   ├── tools/extractor/  openhogs-extract command-line tool
 │   ├── tools/text/       openhogs-text: text tables <-> editable text

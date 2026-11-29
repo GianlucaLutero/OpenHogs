@@ -41,6 +41,7 @@ add_subdirectory(src/video)     # cutscenes: Bink video and audio decoding
 add_subdirectory(src/scene)     # map data turned into renderable geometry (no GPU code)
 add_subdirectory(src/game)      # match state and rules: world, hogs, camera, fixed timestep
 add_subdirectory(src/ui)        # menus, HUD and text layout (no drawing code)
+add_subdirectory(src/debug)     # the debug environment's logic: notes, free camera, map list
 
 if(OPENHOGS_BUILD_VIEWER)
     add_subdirectory(third_party/glad)        # OpenGL function loader

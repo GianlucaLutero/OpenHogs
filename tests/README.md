@@ -42,7 +42,8 @@ tests/
 ├── audio/      tests for src/audio
 ├── extractor/  tests for src/tools/extractor
 ├── langpack/   tests for src/tools/langpack
-└── scene/      tests for src/scene
+├── scene/      tests for src/scene
+└── debug/      tests for src/debug (and the world's debug changes)
 ```
 
 Each new module gets its own folder, mirroring `src/`.
@@ -98,6 +99,7 @@ Each new module gets its own folder, mirroring `src/`.
 | `TextureTable` | equal-size image slices, uneven files rejected |
 | `scene` | terrain rows go towards -Z, tile texture flip/rotation, two triangles per tile grouped by texture, model UV normalisation and quad split, object scale/yaw/Y-flip, objects without a model become markers |
 | `langpack` | translations follow the English text to the PC indices, differently worded and missing strings keep the English, overrides apply and reject foreign indices, the shipped Italian overrides encode, bottom-up BMPs, the OS/2 BMP header, bilinear scaling, a complete pack built from a miniature disc, clear errors for unusable discs |
+| `debug` | defect notes read back exactly, one line of text, broken blocks skipped, ids unique across files, resolving rewrites only the status, the report ordered and not read back as notes; the note form's rows and whole UTF-8 letters; pause, slow motion and single steps; the free camera's directions; the look probe's nearest box (turned too) and ground, the tile's description; the map list starting the chosen map or mission; teleport on top, infinite health, all weapons, ending the match, dropped crates |
 
 ### Not covered by unit tests
 

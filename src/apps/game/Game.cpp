@@ -3,6 +3,7 @@
 #include "Game.h"
 
 #include "Application.h"  // toVolumeLevels
+#include "DebugTools.h"
 
 #include "MenuControls.h"
 
@@ -255,6 +256,7 @@ Game::Game(const core::VirtualFileSystem& vfs, const GameOptions& options, Inter
     showTeamStrength();
     audio_.matchStarted();
     if (options.openWeaponMenu) openWeaponMenu();
+    if (options.debug) debug_ = std::make_unique<DebugTools>(*this, vfs, *options.debug);
 }
 
 Game::~Game() {
@@ -332,6 +334,9 @@ void Game::pause() {
 }
 
 GameRequest Game::handleEvent(const SDL_Event& event) {
+    if (debug_) {
+        if (const auto request = debug_->handleEvent(event)) return *request;  // a debug key
+    }
     switch (event.type) {
     case SDL_EVENT_MOUSE_MOTION:
         // Through the rifle sight the mouse looks around: right turns
@@ -759,6 +764,7 @@ void Game::step(double seconds) {
         return;  // the camera waits too: the pause menu covers the view
     }
     game::PlayerInput input = readInput();  // read anyway: it clears the remembered key presses
+    if (debug_ && debug_->holdsPlayerInput()) input = {};  // the debug tools have the keys
     if (computerIsPlaying()) {
         const auto decision = computer_.update(world_, seconds);
         if (decision.endTurn) {
@@ -812,10 +818,13 @@ void Game::drawHog(const render::Camera& camera, int width, int height, const ga
     const auto& model = modelFor(*hog.characterClass);
     const auto& look = lookFor(hog.team);
 
-    const auto pose = hog.animation.pose(library_.skeleton(), library_.animations());
+    // The debug animation player may show another animation on it.
+    const auto* preview = debug_ ? debug_->animationFor(index) : nullptr;
+    const game::AnimationPlayer& animation = preview ? *preview : hog.animation;
+    const auto pose = animation.pose(library_.skeleton(), library_.animations());
     auto mesh = scene::buildPosedModelMesh(model, look.textureSizes, pose);
 
-    const auto expression = library_.expressionRules().forAnimation(hog.animation.animation());
+    const auto expression = library_.expressionRules().forAnimation(animation.animation());
     const bool blinking = scene::isBlinking(world_.timeSeconds(), static_cast<std::uint32_t>(index));
     scene::applyExpression(mesh, look.faces, expression, blinking, hog.characterClass->masked);
 
@@ -918,6 +927,7 @@ void Game::placeMounts() {
 }
 
 render::Camera Game::sceneCamera() const {
+    if (debug_ && debug_->freeCameraOn()) return debug_->freeCamera();
     render::Camera camera;
     if (const auto active = world_.activeHog(); active && world_.hogs()[*active].strikeAim) {
         // Choosing an airstrike's or special ops' spot: the aerial view,
@@ -1091,10 +1101,22 @@ void Game::showMessage(const std::string& message, double seconds, bool turnMess
 }
 
 void Game::advance(double elapsedSeconds) {
-    const int steps = timestep_.advance(elapsedSeconds);
+    // The debug tools may stop or slow the match; their camera flies in
+    // real time.
+    const double gameSeconds = debug_ ? debug_->gameSeconds(elapsedSeconds, timestep_.stepSeconds()) : elapsedSeconds;
+    const int steps = timestep_.advance(gameSeconds);
     for (int i = 0; i < steps; ++i) {
         step(timestep_.stepSeconds());
     }
+    if (debug_) debug_->update(elapsedSeconds, gameSeconds);
+}
+
+std::filesystem::path Game::debugScreenshotPath() const {
+    return debug_ ? debug_->screenshotPath() : std::filesystem::path();
+}
+
+void Game::debugScreenshotTaken(bool saved) {
+    if (debug_) debug_->screenshotTaken(saved);
 }
 
 void Game::draw(int width, int height) {
@@ -1109,6 +1131,7 @@ void Game::draw(int width, int height) {
     } else {
         drawHud(width, height);
     }
+    if (debug_) debug_->draw(width, height);
     ui.end();
 }
 

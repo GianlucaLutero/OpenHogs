@@ -4,6 +4,7 @@
 #   Application    - window, sound, interface; switches menus <-> match
 #   CampaignSession - a campaign: squad pages, briefings, missions, saving
 #   CutscenePlayer - the original's videos (Bink), full screen with sound
+#   DebugTools     - the debug environment in a match (--debug): free camera, overlays, notes
 #   FrontEndPictures - the original front end's .mgl pictures (FEBMP.MAD)
 #   Game           - one match: world, camera, drawing, HUD, pause menu
 #   Gamepads       - game controllers for the menus and the matches
@@ -26,6 +27,7 @@ add_executable(openhogs
     Application.cpp
     CampaignSession.cpp
     CutscenePlayer.cpp
+    DebugTools.cpp
     FrontEndPictures.cpp
     Game.cpp
     Gamepads.cpp
@@ -40,6 +42,7 @@ add_executable(openhogs
 
 target_link_libraries(openhogs PRIVATE
     OpenHogs::app_common
+    OpenHogs::debug
     OpenHogs::game
     OpenHogs::render
     OpenHogs::ui

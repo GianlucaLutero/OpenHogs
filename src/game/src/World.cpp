@@ -462,6 +462,7 @@ void World::useStock(std::size_t hogIndex) {
     if (slot >= hog.weapons.size() - std::min(hog.footerActions, hog.weapons.size())) {
         return;  // an action the world adds (SKIP TURN, getting in or out)
     }
+    if (debugInfiniteAmmo_) return;  // the debug environment: nothing runs out
     if (hog.ownWeapons > hog.weapons.size() || slot < hog.ownWeapons) {
         useOwnWeapon(hog, slot);  // one of its own weapons
         return;
@@ -2064,6 +2065,85 @@ void World::endTurn() {
         // Reported by the next update(), like everything else that happens.
         startNextTurn(pendingEvents_);
     }
+}
+
+// --- The debug environment ---------------------------------------------
+
+void World::debugSetInvulnerable(int team, bool on) {
+    for (auto& hog : hogs_) {
+        if (hog.team == team) hog.invulnerable = on;
+    }
+}
+
+void World::debugSetHealth(std::size_t index, float health) {
+    if (index >= hogs_.size() || !hogs_[index].alive) return;
+    hogs_[index].health = std::max(1.0f, health);
+}
+
+void World::debugTeleport(std::size_t index, const glm::vec3& point) {
+    if (index >= hogs_.size() || !hogs_[index].alive || hogs_[index].sheltered()) return;
+    Hog& hog = hogs_[index];
+    // On top of whatever is there (a roof, a bridge), from a little above
+    // the point looked at, standing still.
+    constexpr float kLookAbove = 50.0f;
+    const float ground = map_.groundHeight(point.x, point.z, point.y + kLookAbove);
+    hog.position = {point.x, ground, point.z};
+    hog.motion = HogMotion{};
+    hog.motion.highestPoint = ground;
+    hog.jetpackSecondsLeft = 0.0f;
+    hog.parachute = false;
+}
+
+void World::debugGiveAllWeapons(std::size_t index) {
+    if (index >= hogs_.size() || hogs_[index].sheltered()) return;
+    Hog& hog = hogs_[index];
+    hog.weapons.clear();
+    for (const auto& spec : allWeapons()) {
+        switch (spec.id) {
+        case WeaponId::VehicleInOut:
+        case WeaponId::BuildingInOut:
+        case WeaponId::EjectPig:
+        case WeaponId::SkipTurn: continue;  // the world adds these where they apply
+        default: hog.weapons.push_back(spec.id);
+        }
+    }
+    hog.ownWeapons = hog.weapons.size();
+    hog.ownAmmo.clear();
+    hog.footerActions = 0;
+    hog.weaponSlot = 0;
+    applyFooter(index);
+}
+
+void World::debugDropCrate(const glm::vec3& point, WeaponId weapon) {
+    // A reward crate as an objective drops it (objectiveDone), so it comes
+    // down and is drawn the same way.
+    Pickup crate;
+    crate.kind = PickupKind::Weapon;
+    crate.item = static_cast<int>(weapon) - 96;  // Pickup::item counts from the text entry
+    crate.amount = 1;
+    crate.model = "CRATE1";
+    crate.dropped = true;
+    crate.halfSize = glm::vec3(96.0f);
+    crate.centre = {point.x, map_.groundHeight(point.x, point.z, point.y + 50.0f) + crate.halfSize.y, point.z};
+    crate.object = nextDropObject_++;
+    crate.dropHeight = kCrateDropHeight;
+    GameEvent event;
+    event.type = GameEventType::ObjectiveDone;
+    event.position = crate.centre;
+    event.pickup = pickups_.size();
+    event.dropped = true;
+    pickups_.push_back(crate);
+    pendingEvents_.push_back(event);
+}
+
+void World::debugEndMatch(std::optional<int> winner) {
+    if (!turns_ || phase_ == MatchPhase::Over) return;
+    phase_ = MatchPhase::Over;
+    winner_ = winner;
+    GameEvent over;
+    over.type = GameEventType::MatchOver;
+    over.team = winner.value_or(-1);
+    pendingEvents_.push_back(over);
 }
 
 World loadWorld(const core::VirtualFileSystem& vfs, std::string_view mapName, TurnRules rules,

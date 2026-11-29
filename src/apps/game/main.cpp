@@ -28,13 +28,22 @@
 //   --weapon <n>         with --screenshot: the active hog selects its n-th weapon (1 = first)
 //   --fire-at <s>        with --screenshot: the active hog fires at s seconds
 //   --computer <who>     with --map: "others" = the computer plays every team
-//                        but the first, "all" = it plays every team
+//                        but the first, "all" = it plays every team, "none" =
+//                        nobody (the player plays every team)
 //   --pause              with --screenshot: show the pause menu
 //   --menu-keys <keys>   with --screenshot and no --map: press these menu keys
 //                        first, e.g. "down,enter" (up, down, left, right,
 //                        enter, back)
 //   --screenshot <file>  render the match (or the menu) to a PNG file and exit
 //   --size <W>x<H>       window size in pixels (default 1280x720)
+//   --debug              the debug environment: a list of every map instead of
+//                        the menus, and the debug tools in the match (F1 menu,
+//                        F9 defect note); see docs/debug-environment.md
+//   --mission <n>        with --debug: play campaign mission n (its map, opening,
+//                        objectives and a fresh squad); --map may be left out
+//   --debug-report       gather every defect note into debug/notes/report.md, then exit
+//   --debug-keys <keys>  with --debug and --screenshot: press these keys in the match
+//                        first, by SDL name, e.g. "F3,F1" (to picture the debug tools)
 //
 // Files are read through the content module, so content packs
 // (config/openhogs.ini) are applied unless --game is used.
@@ -45,12 +54,15 @@
 #include "openhogs/audio/AudioSettings.h"
 #include "openhogs/core/IniFile.h"
 #include "openhogs/core/Version.h"
+#include "openhogs/debug/NoteStore.h"
+#include "openhogs/game/Campaign.h"
 #include "openhogs/game/GameVersion.h"
 #include "openhogs/scene/MapScene.h"
 
 // SDL_main.h turns main() into the right entry point on every platform
 // (e.g. WinMain on Windows). It must be included in this file only.
 #include <SDL3/SDL_main.h>
+#include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <exception>
@@ -84,6 +96,10 @@ struct Options {
     std::optional<std::string> video;  // with --screenshot: a video to show
     std::string computer;  // "", "others" or "all"
     std::vector<ui::MenuInput> menuKeys;
+    bool debug = false;
+    std::optional<int> mission;  // --mission
+    bool debugReport = false;
+    std::vector<std::string> debugKeys;  // --debug-keys
     int width = 1280;
     int height = 720;
 };
@@ -109,12 +125,17 @@ void printUsage() {
                  "  --rules <pc|ps1>     the PC's or the PlayStation's rules (default: [Game] Version, else ps1)\n"
                  "  --weapon <n>         with --screenshot: the active hog selects its n-th weapon\n"
                  "  --fire-at <s>        with --screenshot: the active hog fires at s seconds\n"
-                 "  --computer <who>     with --map: others (computer plays all teams but the first) or all\n"
+                 "  --computer <who>     with --map: others (computer plays all teams but the first), all or none\n"
                  "  --pause              with --screenshot: show the pause menu\n"
                  "  --menu-keys <keys>   with --screenshot and no --map: press these menu keys first,\n"
                  "                       e.g. down,enter (up, down, left, right, enter, back)\n"
                  "  --screenshot <file>  save the match (or the menu) as a PNG image and exit\n"
-                 "  --size <W>x<H>       window size (default 1280x720)\n\n"
+                 "  --size <W>x<H>       window size (default 1280x720)\n"
+                 "  --debug              debug environment: every map in a list, debug tools in the match\n"
+                 "                       (F1 debug menu, F2 free camera, F9 defect note)\n"
+                 "  --mission <n>        with --debug: play campaign mission n (--map may be left out)\n"
+                 "  --debug-report       gather the defect notes into debug/notes/report.md and exit\n"
+                 "  --debug-keys <keys>  with --debug and --screenshot: press these keys first, e.g. F3,F1\n\n"
                  "Menus: arrows or W/A/S/D move, Enter picks, Esc goes back.\n"
                  "Match: W/S or Up/Down run / walk back, A/D or Left/Right turn, Space jump,\n"
                  "Q/E weapon, R/F aim, Ctrl or X fire (hold to throw further), V or right mouse rifle sight,\n"
@@ -139,6 +160,32 @@ std::optional<std::vector<ui::MenuInput>> parseMenuKeys(const std::string& text)
         start = comma + 1;
     }
     return inputs;
+}
+
+// "F3,F1" -> {"F3", "F1"}.
+std::vector<std::string> splitList(const std::string& text) {
+    std::vector<std::string> items;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const auto comma = std::min(text.find(',', start), text.size());
+        if (comma > start) items.push_back(text.substr(start, comma - start));
+        start = comma + 1;
+    }
+    return items;
+}
+
+// Presses keys in the match as if typed (SDL key names, "F3"), for
+// screenshots of the debug tools.
+void pressKeys(gameapp::Game& game, const std::vector<std::string>& names) {
+    for (const auto& name : names) {
+        SDL_Event event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.key = SDL_GetKeyFromName(name.c_str());
+        event.key.scancode = SDL_GetScancodeFromName(name.c_str());
+        if (event.key.key == SDLK_UNKNOWN) throw std::runtime_error("unknown key in --debug-keys: " + name);
+        // A note's screenshot is not wanted here: open its form at once.
+        if (game.handleEvent(event) == gameapp::GameRequest::DebugScreenshot) game.debugScreenshotTaken(false);
+    }
 }
 
 bool parseSize(const std::string& text, int& width, int& height) {
@@ -185,6 +232,14 @@ std::optional<Options> parseArguments(const std::vector<std::string>& args) {
                 options.intro = false;
                 continue;
             }
+            if (arg == "--debug") {
+                options.debug = true;
+                continue;
+            }
+            if (arg == "--debug-report") {
+                options.debugReport = true;
+                continue;
+            }
             if (i + 1 >= args.size()) {
                 return std::nullopt;
             }
@@ -203,6 +258,11 @@ std::optional<Options> parseArguments(const std::vector<std::string>& args) {
             } else if (arg == "--weapon") {
                 options.weaponSlot = static_cast<std::size_t>(std::stoul(value));
                 if (*options.weaponSlot == 0) return std::nullopt;
+            } else if (arg == "--debug-keys") {
+                options.debugKeys = splitList(value);
+            } else if (arg == "--mission") {
+                options.mission = std::stoi(value);
+                if (*options.mission < 0) return std::nullopt;
             } else if (arg == "--fire-at") {
                 options.fireAt = std::stod(value);
             } else if (arg == "--seconds") {
@@ -212,7 +272,7 @@ std::optional<Options> parseArguments(const std::vector<std::string>& args) {
             } else if (arg == "--screenshot") {
                 options.screenshotPath = value;
             } else if (arg == "--computer") {
-                if (value != "others" && value != "all") return std::nullopt;
+                if (value != "others" && value != "all" && value != "none") return std::nullopt;
                 options.computer = value;
             } else if (arg == "--menu-keys") {
                 const auto keys = parseMenuKeys(value);
@@ -233,8 +293,29 @@ std::optional<Options> parseArguments(const std::vector<std::string>& args) {
     return options;
 }
 
+// The debug environment's notes folder: debug/notes next to the config
+// folder, as saves/ is (both stay out of git).
+std::filesystem::path debugNotesFolder(const std::filesystem::path& configPath) {
+    return configPath.parent_path().parent_path() / "debug" / "notes";
+}
+
+int writeDebugReport(const std::filesystem::path& configPath) {
+    const debug::NoteStore notes(debugNotesFolder(configPath));
+    const auto all = notes.all();
+    const auto path = notes.writeReport();
+    std::cout << all.size() << " defect notes gathered in " << path.string() << "\n";
+    return 0;
+}
+
 int runGame(Options options) {
     if (!options.gameFolder) options.configPath = apps::findConfig(options.configPath);
+    if (options.debugReport) return writeDebugReport(options.configPath);
+    if (options.mission && !options.debug) {
+        throw std::runtime_error("--mission needs --debug");
+    }
+    if (options.mission && !options.mapName) {
+        options.mapName = std::string(game::campaignMission(*options.mission).map);
+    }
     const auto vfs = apps::openGameFiles(options.gameFolder, options.configPath);
     const auto maps = scene::listMaps(vfs);
     if (maps.empty()) {
@@ -255,8 +336,11 @@ int runGame(Options options) {
     appOptions.hiddenWindow = screenshotOnly;
     appOptions.sound = options.sound && !screenshotOnly;
     appOptions.maps = maps;
-    // The start-up videos, unless going straight to a match or a screenshot.
-    appOptions.intro = options.intro && !screenshotOnly && !options.mapName;
+    // The start-up videos, unless going straight to a match, a screenshot
+    // or the debug environment.
+    appOptions.intro = options.intro && !screenshotOnly && !options.mapName && !options.debug;
+    appOptions.debug = options.debug;
+    appOptions.debugNotesFolder = debugNotesFolder(options.configPath);
     // The campaign is saved next to the configuration folder: saves/campaign.ini.
     appOptions.savePath = options.configPath.parent_path().parent_path() / "saves" / "campaign.ini";
     if (!options.gameFolder) {
@@ -274,13 +358,25 @@ int runGame(Options options) {
     if (options.version) appOptions.version = *options.version;
     gameapp::Application app(vfs, appOptions);
 
-    if (options.mapName) {
+    if (options.mapName && options.debug) {
+        // Straight into a debug match; leaving it shows the map list.
+        debug::DebugMatchSettings settings;
+        settings.map = *options.mapName;
+        settings.mission = options.mission;
+        settings.rules = appOptions.version;
+        // As on the map list, the computer plays every team but the first
+        // unless --computer says otherwise.
+        settings.computer = debug::DebugComputer::Others;
+        if (options.computer == "all") settings.computer = debug::DebugComputer::All;
+        if (options.computer == "none") settings.computer = debug::DebugComputer::None;
+        app.startDebugMatch(settings);
+    } else if (options.mapName) {
         gameapp::GameOptions gameOptions;
         gameOptions.mapName = *options.mapName;
         if (options.hog) {
             gameOptions.startHog = *options.hog - 1;
         }
-        if (!options.computer.empty()) {
+        if (!options.computer.empty() && options.computer != "none") {
             auto teams = game::mapTeams(vfs, *options.mapName);
             if (options.computer == "others" && !teams.empty()) {
                 teams.erase(teams.begin());
@@ -307,6 +403,7 @@ int runGame(Options options) {
         app.advanceCutscenes(options.seconds);
     } else if (auto* game = app.game()) {
         game->simulate(options.seconds);
+        pressKeys(*game, options.debugKeys);
         if (options.pause) game->pause();
     } else {
         app.sendMenuInputs(options.menuKeys);

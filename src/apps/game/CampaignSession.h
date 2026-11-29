@@ -77,6 +77,16 @@ public:
     // The options of the next mission's match.
     GameOptions missionOptions();
 
+    // The options of the match of mission `number` for `campaign`: its map,
+    // turn time and opening, the player's nation against the mission's
+    // enemies (played by the computer), and the squad deployed in place of
+    // the map's player hogs (how many is written to `deployed` when the
+    // map is set up). Also used by the debug environment to play any
+    // mission with a fresh campaign.
+    static GameOptions optionsForMission(const core::VirtualFileSystem& vfs, const ui::UiStrings& strings,
+                                         const game::Campaign& campaign, int number,
+                                         std::shared_ptr<std::size_t> deployed);
+
     // A mission's match has ended (`game` is over or was aborted): records
     // it and shows the results page. Returns the videos the original plays
     // at that point (an island conquered, the campaign won), if any.

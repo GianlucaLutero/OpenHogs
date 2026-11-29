@@ -84,6 +84,8 @@ add_executable(openhogs_tests
     ui/TextBoxTests.cpp
     ui/CampaignMenuTests.cpp
     ui/NameEntryTests.cpp
+    debug/DefectNoteTests.cpp
+    debug/DebugToolsTests.cpp
     langpack/LangpackTests.cpp)
 
 target_include_directories(openhogs_tests PRIVATE support)
@@ -96,6 +98,7 @@ target_link_libraries(openhogs_tests PRIVATE
     OpenHogs::audio
     OpenHogs::game
     OpenHogs::ui
+    OpenHogs::debug
     OpenHogs::video
     OpenHogs::langpack
     Catch2::Catch2WithMain)

@@ -14,6 +14,10 @@
 //
 // The window and its OpenGL context, the sound and the interface live as
 // long as the application; a Game exists only during a match.
+//
+// In the debug environment (`openhogs --debug`) the menus are replaced by
+// its start page (debug::DebugLauncher), every match has the debug tools
+// (DebugTools.h), and a match goes back to the start page.
 
 #pragma once
 
@@ -31,6 +35,7 @@
 #include "openhogs/apps/GlWindow.h"
 #include "openhogs/audio/Mixer.h"
 #include "openhogs/core/VirtualFileSystem.h"
+#include "openhogs/debug/DebugLauncher.h"
 #include "openhogs/ui/FrontEnd.h"
 
 #include <filesystem>
@@ -57,6 +62,10 @@ struct ApplicationOptions {
     std::filesystem::path savePath = "saves/campaign.ini";
     bool intro = true;  // play the original's start-up videos first
     game::GameVersion version = game::GameVersion::PlayStation;  // whose rules: [Game] Version (decision 136)
+    // The debug environment (--debug): its map list instead of the menus,
+    // and its tools in every match. Notes go to debugNotesFolder.
+    bool debug = false;
+    std::filesystem::path debugNotesFolder = "debug/notes";
 };
 
 class Application {
@@ -73,6 +82,10 @@ public:
 
     // Starts a match (shows "LOADING" while the map loads).
     void startMatch(const GameOptions& options);
+
+    // Starts a match of the debug environment (its tools on), as chosen on
+    // its map list or on the command line.
+    void startDebugMatch(const debug::DebugMatchSettings& settings);
 
     // Plays videos (Language/Streams/...) before anything else; for the
     // screenshot tool, advance them with advanceCutscenes().
@@ -107,6 +120,7 @@ private:
     bool showsOriginalScreen() const;       // ...if it can be drawn as the original
     std::vector<ui::OriginalTeamHolders::Player> teamPlayers() const;  // for the MULTI-PLAYER page
     void drawMenus(int width, int height);
+    void drawLauncher(int width, int height);  // the debug environment's start page
     void drawLoading();
     void leaveMatch();
     // The BATTLE RESULTS page of a match that was played to the end.
@@ -140,6 +154,12 @@ private:
     void saveKeyBindings();
     std::unique_ptr<Game> game_;
     std::unique_ptr<CutscenePlayer> cutscenes_;  // videos being played over everything
+
+    // The debug environment: its start page replaces the menus.
+    bool debug_ = false;
+    std::filesystem::path debugNotesFolder_;
+    std::unique_ptr<debug::DebugLauncher> launcher_;
+    bool handleLauncherInput(ui::MenuInput input);  // false: quit
 };
 
 // Volume levels of the menu sliders (0..10) <-> mixer volumes (0..1).
