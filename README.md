@@ -94,7 +94,8 @@ animations.
 | video analysis: `video-weapons` | ✅ done | What the footage, the manual and the executable say about weapons (docs/video/weapons.md): airstrikes and special ops choose their spot with a crosshair on a view high over the map, the airship (AIRSHIP1) comes in along a way the player turns and drops its bombs along its course; hogs inside buildings and vehicles are labelled with the object's name and health; a hurt hog's label runs its health down |
 | `pal-dubbing` | ✅ done | The PlayStation's XA speech decoded (`formats::XaAudio`) and mapped line by line onto the PC's speech files; `openhogs-langpack` puts the dubbed voices of a localised PAL disc (SLES-02766 to 02769) in the language pack (found and checked on the European disc; not yet tried on a localised one). A localised PC CD (`.bin`, `.iso`, `.mdf`) gives its text, pictures, films and dubbed speech directly: tried on the Italian PC release |
 | phase 7: `debug-environment` | ✅ done | The debug environment (`openhogs --debug`, [docs/debug-environment.md](docs/debug-environment.md)): every map in one list with quick choices (free match or its campaign mission, who the computer plays, PC/PS1 rules, hogs per team); in the match a free camera, overlays (collision boxes, object numbers, the object or tile at the middle of the screen, crates and objectives, hogs' state), pause, slow motion and single steps, cheats (infinite health and ammo, all weapons, health, teleport, crates, win or lose now, the computer taking over a team), an animation player for the 93 animations, and defect notes written in the game with F9 (category, severity, text, screenshot and the game's context) in `debug/notes/`, with an in-game list and a report (`--debug-report`) |
-| phase 7: `map-audit` | 🔍 in review | How the maps are built, checked against the PC renderer (`_d3d.dll`): terrain tiles turned the way the original turns them (the jagged borders between textures are gone), water as the original draws it (water colours in the textures' palettes, open water left as holes over one flat, see-through water surface at the map's lowest height), map models with their X and Z axes swapped (bridge ramps join their bridges, windmill sails sit on their walls, models no longer mirrored); `openhogs-mapaudit` reports every map's floating, sunk, missing and tilted objects, broken models and terrain, with a gallery of fixed views |
+| phase 7: `map-audit` | ✅ done | How the maps are built, checked against the PC renderer (`_d3d.dll`): terrain tiles turned the way the original turns them (the jagged borders between textures are gone), water as the original draws it (water colours in the textures' palettes, open water left as holes over one flat, see-through water surface at the map's lowest height), map models with their X and Z axes swapped (bridge ramps join their bridges, windmill sails sit on their walls, models no longer mirrored); `openhogs-mapaudit` reports every map's floating, sunk, missing and tilted objects, broken models and terrain, with a gallery of fixed views |
+| phase 7: `ps1-reference` | 🔍 in review | The PlayStation version as a reference ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)): its packed code unpacked for Ghidra, 119 functions paired with the PC's, the data tables compared (same damage, radii, missions and turn times; shorter fuses; other skies on five levels; shared weapon models), both clocks in hundredths of a second, and a probe that drives PCSX-Redux from text files (pad, RAM dumps, screenshots, save states, memory logs); `tools/ps1` |
 
 ## Requirements
 
@@ -582,6 +583,20 @@ and after a change.
 ./build/bin/openhogs-mapaudit --gallery KEEP   # one map, with its pictures
 ```
 
+### Studying the PlayStation version
+
+To compare OpenHogs with the PlayStation release, `tools/ps1` unpacks the
+code of **your own** European disc for Ghidra, pairs it with the PC's,
+compares their data tables and drives the PCSX-Redux emulator from text
+files (pad presses, RAM dumps, screenshots, save states). Steps in
+[`tools/ps1/README.md`](tools/ps1/README.md), findings in
+[`docs/formats/executable-ps1.md`](docs/formats/executable-ps1.md).
+
+```sh
+python3 tools/ps1/extract_modules.py "Hogs of War (Europe) (Track 1).bin" /tmp/ps1
+python3 tools/ps1/compare_tables.py warhogs_.exe /tmp/ps1/game_image.bin
+```
+
 ### Watching the hogs
 
 `openhogs-characterviewer` shows one hog, animated, on a ground grid: any
@@ -781,6 +796,7 @@ OpenHogs/
 │   └── apps/soundtest/   openhogs-soundtest application
 ├── tests/                unit tests (see tests/README.md)
 ├── tools/ghidra/         how to study the original executable with Ghidra (outputs never committed)
+├── tools/ps1/            the PlayStation version: unpack its code, pair functions, compare tables, drive PCSX-Redux
 └── third_party/          code not written for OpenHogs (glad, stb_vorbis)
 ```
 
@@ -810,6 +826,7 @@ OpenHogs builds on the work of others. Thank you!
 | [Hogs of War walkthrough (SuperCheats)](https://www.supercheats.com/playstation/walkthroughs/hogsofwar-walkthrough02.txt) | its anonymous author | all rights reserved (consulted, not copied) | Reference for the ranks' health and weapons and the order and names of the 25 missions, checked against the tables in the game's executable. |
 | [Hogs of War (Wikipedia)](https://en.wikipedia.org/wiki/Hogs_of_War) | Wikipedia contributors | CC BY-SA 4.0 (consulted, not copied) | The islands and the medals for conquering a region. |
 | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | National Security Agency and contributors | Apache-2.0 | Used as a tool to study the original executable (`tools/ghidra`); nothing it produces is part of OpenHogs. |
+| [PCSX-Redux](https://github.com/grumpycoders/pcsx-redux) | Nicolas "Pixel" Noble and contributors | MIT | Emulator used to watch the PlayStation version; `tools/ps1/emulator/openhogs_probe.lua` is written against its Lua API (`PCSX.getMemPtr`, `PCSX.SIO0` pad overrides, `PCSX.GPU.takeScreenShot`, save states, `GPU::Vsync` events), read in its source. No code of it is copied. |
 | [FFmpeg](https://ffmpeg.org) Bink decoders (`libavcodec/bink.c`, `binkdsp.c`, `binkaudio.c`, `binkdata.h`, `libavformat/bink.c`) | Konstantin Shishkov, Peter Ross, Daniel Verkamp and the FFmpeg developers | LGPL-2.1-or-later | The specification of the Bink video and audio formats: OpenHogs' decoder in `src/video` is written from them, and the codec's constant tables (`src/video/src/BinkTables.cpp`) are copied with their notice. |
 | [Nocash PSX Specifications](https://problemkaputt.de/psx-spx.htm) | Martin Korth | freely available documentation (consulted, not copied) | Reference for the CD-ROM XA ADPCM audio of the PlayStation's speech files (`src/formats/src/XaAudio.cpp`, `docs/formats/psx-speech.md`). |
 | [Catch2](https://github.com/catchorg/Catch2) | Catch2 authors (Martin Hořeňovský, Phil Nash and contributors) | BSL-1.0 | Unit test framework (downloaded at build time). |
