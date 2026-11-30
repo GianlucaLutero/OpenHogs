@@ -95,7 +95,8 @@ animations.
 | `pal-dubbing` | ✅ done | The PlayStation's XA speech decoded (`formats::XaAudio`) and mapped line by line onto the PC's speech files; `openhogs-langpack` puts the dubbed voices of a localised PAL disc (SLES-02766 to 02769) in the language pack (found and checked on the European disc; not yet tried on a localised one). A localised PC CD (`.bin`, `.iso`, `.mdf`) gives its text, pictures, films and dubbed speech directly: tried on the Italian PC release |
 | phase 7: `debug-environment` | ✅ done | The debug environment (`openhogs --debug`, [docs/debug-environment.md](docs/debug-environment.md)): every map in one list with quick choices (free match or its campaign mission, who the computer plays, PC/PS1 rules, hogs per team); in the match a free camera, overlays (collision boxes, object numbers, the object or tile at the middle of the screen, crates and objectives, hogs' state), pause, slow motion and single steps, cheats (infinite health and ammo, all weapons, health, teleport, crates, win or lose now, the computer taking over a team), an animation player for the 93 animations, and defect notes written in the game with F9 (category, severity, text, screenshot and the game's context) in `debug/notes/`, with an in-game list and a report (`--debug-report`) |
 | phase 7: `map-audit` | ✅ done | How the maps are built, checked against the PC renderer (`_d3d.dll`): terrain tiles turned the way the original turns them (the jagged borders between textures are gone), water as the original draws it (water colours in the textures' palettes, open water left as holes over one flat, see-through water surface at the map's lowest height), map models with their X and Z axes swapped (bridge ramps join their bridges, windmill sails sit on their walls, models no longer mirrored); `openhogs-mapaudit` reports every map's floating, sunk, missing and tilted objects, broken models and terrain, with a gallery of fixed views |
-| phase 7: `ps1-reference` | 🔍 in review | The PlayStation version as a reference ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)): its packed code unpacked for Ghidra, 119 functions paired with the PC's, the data tables compared (same damage, radii, missions and turn times; shorter fuses; other skies on five levels; shared weapon models), both clocks in hundredths of a second, and a probe that drives PCSX-Redux from text files (pad, RAM dumps, screenshots, save states, memory logs); `tools/ps1` |
+| phase 7: `ps1-reference` | ✅ done | The PlayStation version as a reference ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)): its packed code unpacked for Ghidra, 119 functions paired with the PC's, the data tables compared (same damage, radii, missions and turn times; shorter fuses; other skies on five levels; shared weapon models), both clocks in hundredths of a second, and a probe that drives PCSX-Redux from text files (pad, RAM dumps, screenshots, save states, memory logs); `tools/ps1` |
+| phase 7: `ps1-graphics` | 🔍 in review | Matches drawn as the PlayStation draws them, with the PlayStation rules: no distance fog (its code never sets the far colour), its snow and rain over the screen (128 particles with the speeds read from the running game; the PC draws none), its skies on the five toy and space levels, its deep blue water; the level table's lights turned out to be read by neither version ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)) |
 
 ## Requirements
 
@@ -217,8 +218,11 @@ Version = ps1
 With `Version = ps1` (the default) the computer's hogs walk to better
 places before they shoot, the computer's turn tune loops, and winning
 the campaign starts the PlayStation's hard mode: the campaign again from
-mission 1 with the same squad and every enemy one rank higher. With
-`Version = pc` the computer's hogs never walk, as in the PC release.
+mission 1 with the same squad and every enemy one rank higher. The match
+is drawn as on the PlayStation too: no distance fog, snow or rain falling
+over the screen on cold and stormy maps, the PlayStation's skies and its
+deep blue water. With `Version = pc` the computer's hogs never walk and
+the match has the PC's fog, skies and water, as in the PC release.
 
 ## Usage
 

@@ -11,7 +11,12 @@
 //     it once;
 //   - only the PlayStation has the hard mode: after the campaign is won it
 //     starts again from mission 1 with every enemy one rank higher, and
-//     ends with a second film (FMV 09, an empty file on PC).
+//     ends with a second film (FMV 09, an empty file on PC);
+//   - how the match is drawn (docs/formats/executable-ps1.md): the
+//     PlayStation has no distance fog (its code never sets the GTE's far
+//     colour), draws falling snow and rain over the screen (the PC's
+//     weather routine is empty), and has no toy or space sky, so five
+//     levels take another sky there; its water is a deeper blue.
 //
 // The PlayStation rules are the default, as the owner chose (decision 136).
 // Settings: [Game] Version = pc or ps1 (config/openhogs.ini).
@@ -29,6 +34,10 @@ struct VersionRules {
     bool computerWalks = false;
     bool turnTuneLoops = false;
     bool hardMode = false;
+    bool distanceFog = true;        // the PC's afSetFog fog
+    bool screenWeather = false;     // snow and rain drawn over the screen
+    bool playStationSkies = false;  // LevelInfo::playStationSky instead of sky
+    bool playStationWater = false;  // scene::kPlayStationWaterColour
 };
 
 VersionRules versionRules(GameVersion version);

@@ -171,14 +171,24 @@ Game::Game(const core::VirtualFileSystem& vfs, const GameOptions& options, Inter
     mapRenderer_ = std::make_unique<render::MapRenderer>(scene);
     render::Fog fog;
     if (level) {
-        const auto look = game::skyLook(level->sky);
+        // The PlayStation has other skies on five levels, no distance fog
+        // and snow or rain over the screen (game/GameVersion.h).
+        const auto sky = game::levelSky(*level, options.versionRules.playStationSkies);
+        const auto look = game::skyLook(sky);
         try {
             mapRenderer_->setSky(scene::loadSkyDome(vfs, look.domePictures));
         } catch (const std::exception& error) {
             std::cerr << "Warning: no sky dome (" << error.what() << ")\n";
         }
-        fog = {glm::vec3(look.fogColour[0], look.fogColour[1], look.fogColour[2]) / 255.0f, look.fogStart, look.fogEnd};
-        mapRenderer_->setFog(fog);
+        if (options.versionRules.distanceFog) {
+            fog = {glm::vec3(look.fogColour[0], look.fogColour[1], look.fogColour[2]) / 255.0f, look.fogStart,
+                   look.fogEnd};
+            mapRenderer_->setFog(fog);
+        }
+        if (options.versionRules.screenWeather) weather_ = game::ScreenWeather(game::weatherOf(sky));
+    }
+    if (options.versionRules.playStationWater && scene.water && !scene.water->poison) {
+        mapRenderer_->setPlainWater(scene::kPlayStationWaterColour);
     }
     for (const auto& object : mapRenderer_->objects()) {
         if (world_.isHidden(object.object)) mapRenderer_->hideObject(object.object);  // until revealed
@@ -773,6 +783,7 @@ void Game::step(double seconds) {
         input = decision.input;
     }
     handleEvents(world_.update(seconds, input, library_.animations()));
+    weather_.advance(static_cast<float>(seconds));
     placeMounts();
     placeFallingCrates();
     placeAirship();
@@ -1120,11 +1131,45 @@ void Game::debugScreenshotTaken(bool saved) {
     if (debug_) debug_->screenshotTaken(saved);
 }
 
+// The PlayStation's snow and rain over the picture (game/ScreenWeather.h).
+// The screen positions are the PlayStation's 512 x 256 ones, stretched over
+// the canvas. Rain is a short streak along its fall (about 6 PlayStation
+// pixels, as in the emulator's screenshots), snow a small cross.
+void Game::drawWeather() const {
+    if (weather_.particles().empty()) return;
+    auto& ui = interface_.renderer();
+    const float scaleX = ui.canvasWidth() / game::kWeatherScreenWidth;
+    const float scaleY = render::kCanvasHeight / game::kWeatherScreenHeight;
+    std::vector<glm::vec2> triangles;
+    triangles.reserve(weather_.particles().size() * 12);
+    const auto quad = [&](glm::vec2 a, glm::vec2 b, glm::vec2 c, glm::vec2 d) {
+        triangles.insert(triangles.end(), {a, b, c, a, c, d});
+    };
+    const bool rain = weather_.weather() == game::Weather::Rain;
+    for (const auto& particle : weather_.particles()) {
+        const glm::vec2 at{particle.position.x * scaleX, particle.position.y * scaleY};
+        if (rain) {
+            const glm::vec2 along = glm::normalize(particle.velocity * glm::vec2(scaleX, scaleY)) * (6.0f * scaleY);
+            const glm::vec2 side = glm::vec2(-along.y, along.x) * (0.5f * scaleX / glm::length(along));
+            quad(at - along - side, at - along + side, at + side, at - side);
+        } else {
+            const float arm = 1.5f * scaleX;
+            const float thick = 0.5f * scaleX;
+            quad(at + glm::vec2(-arm, -thick), at + glm::vec2(arm, -thick), at + glm::vec2(arm, thick),
+                 at + glm::vec2(-arm, thick));
+            quad(at + glm::vec2(-thick, -arm), at + glm::vec2(thick, -arm), at + glm::vec2(thick, arm),
+                 at + glm::vec2(-thick, arm));
+        }
+    }
+    ui.drawTriangles(triangles, rain ? glm::vec4(0.85f, 0.85f, 0.85f, 0.5f) : glm::vec4(1.0f, 1.0f, 1.0f, 0.75f));
+}
+
 void Game::draw(int width, int height) {
     drawScene(width, height);
 
     auto& ui = interface_.renderer();
     ui.begin(width, height);
+    drawWeather();
     if (paused_) {
         // The executable keeps the HUD under its pause panel.
         drawHud(width, height);

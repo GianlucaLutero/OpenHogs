@@ -5,6 +5,12 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **Matches drawn as the PlayStation draws them** (with the PlayStation
+  rules, `[Game] Version = ps1`): no distance fog, snow and rain falling
+  over the screen with the PlayStation's speeds, the PlayStation's skies
+  on PLAY1, PLAY2, BUTE, CMASS and LUNAR1, and its deep blue water. The
+  PC rules keep the PC's look.
+
 - **The PlayStation version as a reference** (`tools/ps1`,
   `docs/formats/executable-ps1.md`): its code, packed in three disc files
   behind a small loader, unpacked for Ghidra and paired with the PC's;

@@ -110,7 +110,12 @@ void MapRenderer::drawWater(double seconds) const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
-    drawParts(water_, waterTexture_);
+    if (plainWater_) {
+        whiteTexture_->bind();
+        for (const auto& part : water_) part.mesh.draw();
+    } else {
+        drawParts(water_, waterTexture_);
+    }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
     shader_->setVector2("uUvOffset", glm::vec2(0.0f));

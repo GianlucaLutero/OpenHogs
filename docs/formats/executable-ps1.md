@@ -135,6 +135,46 @@ in the match image and compares them field by field:
   77: the PlayStation's animation numbers are not the PC's 93 (block 32
   must map them).
 
+## How a match is drawn
+
+Read from the match module and checked in the emulator (block 30):
+
+- **No lighting from the level table.** Fields 5–14 of the level record
+  (an ambient colour, three light directions and colours) are copied with
+  the record to 0x8002C97C by the front end, but no code reads them, and
+  the match module never loads the GTE's light matrix, colour matrix or
+  background colour (control registers 8–20): it only sets the rotation
+  matrix and translation. The models and terrain are coloured by their
+  textures, recoloured with fields 1–4 as on the PC, and the terrain's
+  baked shading.
+- **No distance fog.** The GTE's far colour and depth-cueing registers
+  (21–23, 27–28) are never set, and the emulator's pictures show the far
+  hills as sharp as the near ones.
+- **Weather over the screen.** Under the cold sky (0) snow falls and
+  under the ominous one (5) rain: a list of 128 screen positions (for snow
+  at 0x80103924 in the Boot Camp, for rain at 0x80102CCC in OVER THE TOP,
+  after a 4-byte header) on the 512 × 256 picture. Each moves every logic
+  tick by one of four speeds, in turn, and wraps around the screen's
+  edges:
+
+  | Weather | Speeds (pixels a tick, across and down) | Looks |
+  |---------|------------------------------------------|-------|
+  | Snow | (0, 3), (3, 7), (2, 7), (1, 3) | small white flakes, 3 pixels |
+  | Rain | (−10, 22), (−21, 45), (−17, 37), (−14, 30) | short pale streaks, about 6 pixels, slanting left |
+
+  The PC draws no weather: its weather routine (`FUN_004A9ED0`) is empty
+  and has no pictures to draw.
+- **Water.** RUMBLE's river is a deep blue, about (45, 120, 155), nearly
+  opaque, with faint ripples; the PC's tinted wat02 is a pale grey-blue.
+- **Skies.** The PlayStation's own sky models (`SKYS/*.PMM`) are cold,
+  desert, three nights, ominous, sunny, sunrise and sunset; the five
+  levels with a toy or space sky on the PC take a night or the sunny sky.
+
+OpenHogs follows this under the PlayStation rules (`[Game] Version =
+ps1`): `VersionRules` turns off the fog, turns on `game::ScreenWeather`,
+picks `LevelInfo::playStationSky` and draws the water plain blue
+(decisions 172, 174, 185, 189, 191).
+
 ## The emulator
 
 `tools/ps1/emulator/openhogs_probe.lua` runs inside PCSX-Redux
@@ -196,8 +236,12 @@ campaign or a memory card save. The emulator runs with `-interpreter`.
 | Ammunition timers | as the table | 4/5 of the PC's: shorter fuses | ammunition table | 33 (decision 188) |
 | Damage and blast radius | as the table | identical | ammunition table | 33 |
 | Mission order, turn times | as the tables | identical | campaign tables | 33 |
-| Skies | toy (PLAY1, PLAY2) and space (BUTE, CMASS, LUNAR1) | sunny, night | level table | 30 (decision 189) |
-| Level lights (fields 5–14) | not read | used (same values) | level table | 30 |
+| Skies | toy (PLAY1, PLAY2) and space (BUTE, CMASS, LUNAR1) | sunny, night | level table | done in 30 (decision 189) |
+| Level lights (fields 5–14) | not read | not read either | match module | 30: nothing to draw |
+| Distance fog | per sky (afSetFog) | none | GTE registers never set | done in 30 (decision 172) |
+| Weather | none (empty routine) | snow and rain over the screen | RAM in the emulator | done in 30 (decision 191) |
+| Water | pale grey-blue, half transparent | deep blue, nearly opaque | emulator | done in 30 (decision 185) |
+| Overall brightness | – | darker in the emulator's pictures | emulator | open (decision 192) |
 | Weapons in the hand | a model per weapon | shared models | weapon table | 32 |
 | Animation numbers | 93 animations | another numbering (mines: 53 for 77) | weapon table | 32 |
 | Jump rules | 15 / 20 / 25 ticks | the same ticks | `FUN_800A5A90` | 32 |

@@ -48,6 +48,7 @@ add_executable(openhogs_tests
     scene/ParticleTests.cpp
     scene/MapColoursTests.cpp
     game/GameTests.cpp
+    game/ScreenWeatherTests.cpp
     game/MovementTests.cpp
     game/HogHandlingTests.cpp
     game/DestructibleTests.cpp
