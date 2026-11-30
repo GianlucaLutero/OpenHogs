@@ -14,6 +14,10 @@ VersionRules versionRules(GameVersion version) {
         rules.computerWalks = true;
         rules.turnTuneLoops = true;
         rules.hardMode = true;
+        rules.distanceFog = false;
+        rules.screenWeather = true;
+        rules.playStationSkies = true;
+        rules.playStationWater = true;
     }
     return rules;
 }

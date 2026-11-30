@@ -43,6 +43,13 @@ public:
     // dome the background is a plain colour (the fog's, if there is fog).
     void setSky(const scene::SkyDome& dome);
 
+    // Draws the water plain in `colour` (with its opacity) instead of the
+    // map's tinted water picture: the PlayStation's look.
+    void setPlainWater(const glm::vec4& colour) {
+        waterTint_ = colour;
+        plainWater_ = true;
+    }
+
     // Fades the terrain and the objects into the fog (none by default).
     void setFog(const Fog& fog) { fog_ = fog; }
     const Fog& fog() const { return fog_; }
@@ -85,6 +92,7 @@ private:
     std::vector<GpuPart> water_;
     std::vector<GlTexture> waterTexture_;
     glm::vec4 waterTint_{1.0f};
+    bool plainWater_ = false;
 
     std::vector<GlTexture> modelTextures_;
     std::map<std::string, std::vector<GpuPart>> models_;

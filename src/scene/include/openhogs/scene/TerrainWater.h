@@ -76,4 +76,12 @@ inline constexpr float kWaterScrollCellsPerSecond = 4.0f * 25.0f / kWaterCellSiz
 inline constexpr glm::vec4 kWaterTint{0x84 / 255.0f, 0x84 / 255.0f, 1.0f, 0.5f};
 inline constexpr glm::vec4 kPoisonWaterTint{0.0f, 1.0f, 0.0f, 0.5f};
 
+// The PlayStation's water is a deeper, nearly opaque blue: about
+// (45, 120, 155) on RUMBLE in the emulator (block 30), where the PC's tint
+// over wat02 gives a pale grey-blue. Tinting the dark wat02 picture that
+// much would multiply its pattern into cyan stripes, so under the
+// PlayStation rules the surface is drawn plain in this colour, at 90 %
+// opacity (decision 185).
+inline constexpr glm::vec4 kPlayStationWaterColour{45 / 255.0f, 120 / 255.0f, 155 / 255.0f, 0.9f};
+
 } // namespace openhogs::scene

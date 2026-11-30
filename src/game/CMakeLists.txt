@@ -21,6 +21,7 @@
 #   ComputerPlayer     - the computer opponent: plans and plays a turn
 #   Ranks              - campaign ranks, careers and promotions
 #   Levels             - the game's numbered levels: maps, names, skies
+#   ScreenWeather      - the PlayStation's snow and rain over the screen
 #   Campaign           - the missions, the squad, points and saving
 #   Cutscenes          - which videos the original plays, and when
 #   Debrief            - the campaign's debriefing page: faces, badges
@@ -45,6 +46,7 @@ add_library(openhogs_game STATIC
     src/HogMovement.cpp
     src/IdleAnimator.cpp
     src/Levels.cpp
+    src/ScreenWeather.cpp
     src/MatchSounds.cpp
     src/MapCollision.cpp
     src/Newspaper.cpp

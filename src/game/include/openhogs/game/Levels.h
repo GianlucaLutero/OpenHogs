@@ -47,7 +47,15 @@ struct LevelInfo {
     std::size_t nameEntry = 0; // gtext entry with the level's name
     SkyType sky = SkyType::Sunny;
     scene::PaletteGrading grading;  // how its textures are recoloured
+    // The PlayStation's level table (0x800284C0) has the same values but
+    // no toy or space sky: BUTE, CMASS and LUNAR1 are night, PLAY1 and
+    // PLAY2 sunny (decision 189).
+    SkyType playStationSky = SkyType::Sunny;
 };
+
+// The weather a sky brings on the PlayStation (the PC draws none).
+enum class Weather { None, Snow, Rain };
+Weather weatherOf(SkyType sky);
 
 // What a sky looks like besides its weather: the pictures on the sky dome
 // and the distance fog, which fades the scene into `fogColour` between
@@ -78,6 +86,9 @@ std::optional<LevelInfo> findLevel(std::string_view map);
 
 // Level `number`. Throws std::out_of_range for an unknown number.
 const LevelInfo& level(int number);
+
+// The sky a level has under a version's rules.
+SkyType levelSky(const LevelInfo& level, bool playStationSkies);
 
 // The original plays the night sound bank (Audio/sfxnight.srl) under these
 // skies: the three nights and the sunset.

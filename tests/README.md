@@ -38,7 +38,7 @@ tests/
 ├── core/       tests for src/core
 ├── content/    tests for src/content
 ├── formats/    tests for src/formats
-├── game/       tests for src/game (GameTests, MovementTests, WeaponTests)
+├── game/       tests for src/game (GameTests, MovementTests, WeaponTests, ScreenWeatherTests...)
 ├── audio/      tests for src/audio
 ├── extractor/  tests for src/tools/extractor
 ├── langpack/   tests for src/tools/langpack

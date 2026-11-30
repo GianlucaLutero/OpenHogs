@@ -14,8 +14,16 @@ namespace {
 
 using S = SkyType;
 
+// The PlayStation's sky for the levels whose PC sky it does not have.
+constexpr SkyType playStationSkyFor(SkyType sky, int number) {
+    if (sky == SkyType::Toy) return SkyType::Sunny;                          // PLAY1, PLAY2
+    if (sky == SkyType::Space) return number == 37 ? SkyType::Night3 : SkyType::Night1;  // CMASS 4, BUTE and LUNAR1 2
+    return sky;
+}
+
 constexpr LevelInfo makeLevel(int number, std::string_view map, SkyType sky, scene::PaletteGrading grading) {
-    return {number, map, kFirstLevelNameEntry + static_cast<std::size_t>(number), sky, grading};
+    return {number, map, kFirstLevelNameEntry + static_cast<std::size_t>(number), sky, grading,
+            playStationSkyFor(sky, number)};
 }
 
 // The recolourings of the level table (fields 1 to 4: desaturation,
@@ -135,6 +143,16 @@ SkyLook skyLook(SkyType sky) {
     look.fogStart *= kFogDistanceScale;
     look.fogEnd *= kFogDistanceScale;
     return look;
+}
+
+Weather weatherOf(SkyType sky) {
+    if (sky == SkyType::Cold) return Weather::Snow;
+    if (sky == SkyType::Ominous) return Weather::Rain;
+    return Weather::None;
+}
+
+SkyType levelSky(const LevelInfo& level, bool playStationSkies) {
+    return playStationSkies ? level.playStationSky : level.sky;
 }
 
 bool isNightSky(SkyType sky) {

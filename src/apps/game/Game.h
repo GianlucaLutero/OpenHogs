@@ -58,6 +58,7 @@
 #include "openhogs/game/ComputerPlayer.h"
 #include "openhogs/game/FixedTimestep.h"
 #include "openhogs/game/GameVersion.h"
+#include "openhogs/game/ScreenWeather.h"
 #include "openhogs/game/World.h"
 #include "openhogs/render/CharacterRenderer.h"
 #include "openhogs/render/EffectsRenderer.h"
@@ -207,6 +208,7 @@ private:
     render::Camera sceneCamera() const;
     void drawScene(int width, int height);
     void drawHud(int width, int height);
+    void drawWeather() const;
     // The labels over every hog on the screen (ui::HogLabels).
     void drawHogLabels(const render::Camera& camera, float aspect);
     bool cameraStill(const render::Camera& camera) const;
@@ -286,6 +288,7 @@ private:
     void placeAirship();
     std::unique_ptr<render::CharacterRenderer> hogRenderer_;
     std::unique_ptr<render::EffectsRenderer> effects_;
+    game::ScreenWeather weather_{game::Weather::None};  // PlayStation snow and rain
     std::unique_ptr<render::CharacterTextureSet> weaponTextures_;
     std::vector<glm::uvec2> weaponTextureSizes_;
     std::map<std::string, std::optional<formats::Model>, std::less<>> weaponModels_;  // empty: missing

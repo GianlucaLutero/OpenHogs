@@ -82,3 +82,30 @@ TEST_CASE("Levels carry their recolouring and sky look", "[game][levels]") {
     CHECK(rain.fogStart == 425 * kFogDistanceScale);
     CHECK(rain.domePictures == "chars/ominous.mad");
 }
+
+TEST_CASE("The PlayStation rules give the five toy and space levels its own skies", "[game][levels]") {
+    // The PlayStation's level table has no toy or space sky (block 29):
+    // under its rules PLAY1 and PLAY2 must be sunny, BUTE and LUNAR1 the
+    // first night and CMASS the third, while the PC keeps toy and space.
+    // Every other level must keep the PC's sky under both rules.
+    CHECK(levelSky(level(44), true) == SkyType::Sunny);   // PLAY1
+    CHECK(levelSky(level(45), true) == SkyType::Sunny);   // PLAY2
+    CHECK(levelSky(level(32), true) == SkyType::Night1);  // BUTE
+    CHECK(levelSky(level(42), true) == SkyType::Night1);  // LUNAR1
+    CHECK(levelSky(level(37), true) == SkyType::Night3);  // CMASS
+    CHECK(levelSky(level(44), false) == SkyType::Toy);
+    CHECK(levelSky(level(37), false) == SkyType::Space);
+    int changed = 0;
+    for (const auto& info : allLevels()) {
+        if (levelSky(info, true) != levelSky(info, false)) ++changed;
+    }
+    CHECK(changed == 5);
+}
+
+TEST_CASE("Snow falls under the cold sky and rain under the ominous one", "[game][levels]") {
+    // The weather follows the sky as on the PlayStation: the Boot Camp
+    // (CAMP, cold) snows, MEDIX (ominous) rains, a sunny map stays dry.
+    CHECK(weatherOf(levelSky(level(10), true)) == Weather::Snow);
+    CHECK(weatherOf(levelSky(level(12), true)) == Weather::Rain);
+    CHECK(weatherOf(SkyType::Sunny) == Weather::None);
+}
