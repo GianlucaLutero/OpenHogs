@@ -17,6 +17,9 @@
 --   save <name> / load <name>            save state in C:/PS1/states/<name>.sstate
 --   watch <name> <addr hex> <bytes> <every>  append hex of that memory to out/<name>.csv
 --   unwatch <name>
+--   until <addr hex> <value hex|nonzero|pointer> <frames> [BUTTON]
+--                                        wait (at most frames) until the word at addr has
+--                                        that value, tapping BUTTON every 30 frames meanwhile
 --   poke <addr hex> <bytes hex>          write bytes into RAM (e.g. a mission number)
 --   reload                               run this script again (after editing it)
 --   quit
@@ -119,6 +122,33 @@ local function startCommand(line)
                               every = tonumber(words[5] or 1) }
     elseif name == 'unwatch' then
         watches[words[2]] = nil
+    elseif name == 'until' then
+        local address, button = tonumber(words[2], 16), words[5] and BUTTON[words[5]:upper()]
+        local mode = words[3]
+        local wanted = (mode ~= 'nonzero' and mode ~= 'pointer') and tonumber(mode, 16) or nil
+        local word = function()
+            local b = ramBytes(address, 4)
+            return b:byte(1) + b:byte(2) * 256 + b:byte(3) * 65536 + b:byte(4) * 16777216
+        end
+        local step = { frames = tonumber(words[4]), waited = 0 }
+        step.tick = function()            -- called every frame while waiting
+            step.waited = step.waited + 1
+            if button then
+                if step.waited % 30 == 0 then pad.setOverride(button) end
+                if step.waited % 30 == 4 then pad.clearOverride(button) end
+            end
+            local value = word()
+            local met
+            if wanted then met = value == wanted
+            elseif mode == 'pointer' then met = value >= 0x80000000 and value < 0x80200000
+            else met = value ~= 0 end
+            if met then
+                if button then pad.clearOverride(button) end
+                log('until ' .. words[2] .. ' met after ' .. step.waited .. ' frames')
+                step.frames = 1
+            end
+        end
+        return step
     elseif name == 'poke' then
         local offset = bit.band(tonumber(words[2], 16), 0x1fffff)
         local memory = PCSX.getMemPtr()
@@ -154,6 +184,7 @@ local function onFrame()
     if frame % 15 == 0 then readNewCommands() end
     writeWatches()
     if current then
+        if current.tick then current.tick() end
         current.frames = current.frames - 1
         if current.frames > 0 then return end
         if current.onEnd then current.onEnd() end

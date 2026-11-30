@@ -82,6 +82,7 @@ written to `C:\PS1\out\cmd.txt`, one per line:
 | `save NAME` / `load NAME` | save or load `C:\PS1\states\NAME.sstate` |
 | `watch NAME ADDR BYTES EVERY` | append that memory, in hex, to `out\NAME.csv` every EVERY frames |
 | `unwatch NAME` | stop it |
+| `until ADDR VALUE FRAMES [BUTTON]` | wait until the word at ADDR is VALUE (hex), `nonzero` or a RAM `pointer`, tapping BUTTON every 30 frames |
 | `poke ADDR BYTES` | write bytes (hex) into RAM, e.g. `poke 8002B5D1 05` for campaign mission 5 |
 | `reload` | run the edited script again, without restarting the emulator |
 | `quit` | close the emulator |
@@ -97,6 +98,19 @@ written to `C:\PS1\out\cmd.txt`, one per line:
 ```sh
 python3 tools/ps1/emulator/probe.py C:/PS1/out run "press START 4" "wait 100" "shot title"
 python3 tools/ps1/emulator/probe.py C:/PS1/out png title
+```
+
+A campaign mission's state, from the squad page of a new campaign saved
+as `squad-new` (mission 5 here):
+
+```text
+load squad-new
+poke 8002B5D1 05
+until 800F6F08 pointer 6000 CROSS
+wait 30
+press CROSS 4
+until 80029180 nonzero 3000
+save mission-05
 ```
 
 `out\status.txt` shows the frame count and the commands waiting;

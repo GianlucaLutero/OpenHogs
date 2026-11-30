@@ -158,7 +158,9 @@ script again without restarting the emulator.
 | Game clock (0x80029180) | +2 every 50 Hz video frame: hundredths of a second | `watch` for 100 frames |
 | Logic rate | 25 ticks a second: a running hog moves every second frame, twice after a dropped frame | position logged every frame |
 | Running speed | 52 units a tick, **1,300 units a second** (OpenHogs: 480, decision 6) | Boot Camp, UP held for 100 frames |
-| Hog position | the POG's position, in map units (the Boot Camp hog starts at −11392, 1504, −5952; POG −11392, 1510, −5952) | RAM against `CAMP.POG` |
+| Hog position | the POG's position, in map units (the Boot Camp hog starts at −11392, 1504, −5952; POG −11392, 1510, −5952) | RAM against `CAMP.POG`, `ESTU.POG`, `ROAD.POG` |
+| Arrival | the player's hogs start 4,100–4,300 units above their POG place (OpenHogs: 1,950), sink about 17 units a tick (425 units/s; OpenHogs: 300) after a slower start, and land on the POG height 8–9 s after the title card; the enemies already stand in place | ROUTINE PATROL, two hogs logged for 1,200 frames |
+| Turn times | the clock on screen shows the campaign table's values (99, 99, 60, 60, 60, 45... 30) | the mission save states |
 
 **Where things are in a match** (European release): the match object's
 pointer is at 0x800F6F08; in it the turn mode at +0x4B0, the turn time in
@@ -170,8 +172,17 @@ pointer at +0x14 (three int32: x, height, z), its health × 128 at +0x5C
 0x8002B5D1.
 
 **Save states** (`C:\PS1\states`, not in the repository): `title`,
-`mainmenu`, `squad-new` (a new campaign's squad page), `mission-00` (the
-Boot Camp after loading) and `mission-00-turn` (its first turn).
+`mainmenu`, `squad-new` (a new campaign's squad page), `mission-00-turn`
+(the Boot Camp's first turn) and `mission-NN` for 22 of the 26 missions,
+each taken as the match starts (title card, hogs under their parachutes):
+00–02, 04–07, 09–16, 18–23 and 25. They are made from `squad-new` by
+writing the mission number at 0x8002B5D1 and pressing X until the match
+object exists, then once more on the briefing (`tools/ps1/README.md`).
+Missions 3, 8, 17 and 24 cannot be reached that way: the game jumps to
+address 0x6C while loading them (the dynarec reports "Unknown
+instruction", the interpreter freezes), probably for want of campaign data
+that only playing the earlier missions sets; their states need a played
+campaign or a memory card save. The emulator runs with `-interpreter`.
 
 ## Differences that feed the next blocks
 
@@ -181,6 +192,7 @@ Boot Camp after loading) and `mission-00-turn` (its first turn).
 | Clock | hundredths of a second (ms / 10) | hundredths of a second (2 per 50 Hz frame, measured) | emulator, `0x520878` | – |
 | Logic rate | – | 25 ticks a second (PAL) | emulator | 32, 33 |
 | Running speed | OpenHogs 480 units/s (from the stride) | 1,300 units/s (52 a tick) | emulator | 32 (decision 6) |
+| Arrival by parachute | OpenHogs: 1,950 units up, 300 units/s | 4,100–4,300 units up, 425 units/s, landing 8–9 s after the title | emulator | 33 (decision 171) |
 | Ammunition timers | as the table | 4/5 of the PC's: shorter fuses | ammunition table | 33 (decision 188) |
 | Damage and blast radius | as the table | identical | ammunition table | 33 |
 | Mission order, turn times | as the tables | identical | campaign tables | 33 |
@@ -199,8 +211,8 @@ Boot Camp after loading) and `mission-00-turn` (its first turn).
   settle decision 188.
 - Turning, backward and swimming speeds and the jump (decisions 6, 7)
   with the same `watch` method; the hog's heading field is not found yet.
-- Save states at the start of the other missions (`save mission-NN`, with
-  the mission number poked at 0x8002B5D1 on the squad page), and the same
-  views in OpenHogs' debug environment.
+- States for missions 3, 8, 17 and 24 (from a played campaign), and the
+  same views in OpenHogs' debug environment (`openhogs --debug --mission
+  N`).
 - Read the PlayStation's AI (the walk before shooting), the turn music and
   the hard mode in the match module, now that the functions are paired.
