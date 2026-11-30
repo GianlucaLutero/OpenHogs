@@ -17,12 +17,15 @@
 --   save <name> / load <name>            save state in C:/PS1/states/<name>.sstate
 --   watch <name> <addr hex> <bytes> <every>  append hex of that memory to out/<name>.csv
 --   unwatch <name>
+--   poke <addr hex> <bytes hex>          write bytes into RAM (e.g. a mission number)
+--   reload                               run this script again (after editing it)
 --   quit
 --
 -- Written for OpenHogs block 29 (ps1-reference). Uses only the PCSX-Redux Lua
 -- API (https://github.com/grumpycoders/pcsx-redux, MIT).
 
 local OUT = 'C:/PS1/out/'
+local SCRIPT = 'C:/PS1/scripts/openhogs_probe.lua'
 local STATES = 'C:/PS1/states/'
 local BUTTON = PCSX.CONSTS.PAD.BUTTON
 local pad = PCSX.SIO0.slots[1].pads[1]
@@ -116,6 +119,16 @@ local function startCommand(line)
                               every = tonumber(words[5] or 1) }
     elseif name == 'unwatch' then
         watches[words[2]] = nil
+    elseif name == 'poke' then
+        local offset = bit.band(tonumber(words[2], 16), 0x1fffff)
+        local memory = PCSX.getMemPtr()
+        local hex = words[3]
+        for i = 0, #hex / 2 - 1 do
+            memory[offset + i] = tonumber(hex:sub(2 * i + 1, 2 * i + 2), 16)
+        end
+    elseif name == 'reload' then
+        -- The new copy replaces this listener and skips the commands done so far.
+        PCSX.nextTick(function() dofile(SCRIPT) end)
     elseif name == 'quit' then
         log('quit')
         PCSX.quit(0)
@@ -161,7 +174,9 @@ local function onFrame()
     end
 end
 
--- Kept in a global so the listener is not garbage collected.
+-- Kept in a global so the listener is not garbage collected; a reload
+-- removes the previous one first.
+if OpenHogsProbeListener then OpenHogsProbeListener:remove() end
 OpenHogsProbeListener = PCSX.Events.createEventListener('GPU::Vsync', function()
     local ok, err = pcall(onFrame)
     if not ok then log('frame error: ' .. tostring(err)) end

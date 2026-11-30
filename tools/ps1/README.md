@@ -82,6 +82,8 @@ written to `C:\PS1\out\cmd.txt`, one per line:
 | `save NAME` / `load NAME` | save or load `C:\PS1\states\NAME.sstate` |
 | `watch NAME ADDR BYTES EVERY` | append that memory, in hex, to `out\NAME.csv` every EVERY frames |
 | `unwatch NAME` | stop it |
+| `poke ADDR BYTES` | write bytes (hex) into RAM, e.g. `poke 8002B5D1 05` for campaign mission 5 |
+| `reload` | run the edited script again, without restarting the emulator |
 | `quit` | close the emulator |
 
 1. Copy `emulator/openhogs_probe.lua` to `C:\PS1\scripts\` and
@@ -100,7 +102,9 @@ python3 tools/ps1/emulator/probe.py C:/PS1/out png title
 `out\status.txt` shows the frame count and the commands waiting;
 `out\log.txt` lists each command done, with the frame it ran at.
 
-Useful addresses (European release): the game clock in hundredths of a
-second at 0x80029180; the match object pointer at 0x800F6F08 (its turn
-state at +0x4B0, the current team at +0x49C, whose hog is at +0xC); a
-hog's health ×128 at +0x5C (read from the code, not yet checked in RAM).
+Useful addresses (European release, checked in RAM): the game clock in
+hundredths of a second at 0x80029180; the match object pointer at
+0x800F6F08 (turn mode at +0x4B0, turn time at +0x42C, the team in play at
++0x49C, whose hog is at +0xC); in a hog, the position record's pointer at
++0x14 (x, height, z as int32) and the health × 128 at +0x5C; the campaign
+mission number at 0x8002B5D1. More in `docs/formats/executable-ps1.md`.

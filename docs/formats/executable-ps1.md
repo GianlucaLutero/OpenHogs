@@ -145,20 +145,42 @@ measurement is a list of commands and a file of numbers, without anyone at
 the pad. `probe.py` sends them and waits; `run-probe.bat` starts the
 emulator. Checked on PCSX-Redux 33080 (November 2026) with the European
 disc: commands, screenshots (15-bit, 508 × 256 at the publisher's logo,
-640 × 256 at the loading screen), RAM dumps and memory logs work; the
-attract mode's demo match was caught in a screenshot and its clock
-logged.
+640 × 256 in the menus, 512 × 256 in a match), RAM dumps, memory logs and
+save states work; a new campaign was started and the Boot Camp reached
+from the pad alone. `poke` writes into RAM and `reload` runs an edited
+script again without restarting the emulator.
 
-The RAM layout of the match (hogs, turn, clock), the save states at the
-start of each mission and the matched camera views are still to be made:
-see "Still to do" below.
+### Measured in the emulator
+
+| What | Value | How |
+|------|-------|-----|
+| Packed code | the unpacked modules match the running game's RAM word for word | RAM dump in the Boot Camp against `extract_modules.py` |
+| Game clock (0x80029180) | +2 every 50 Hz video frame: hundredths of a second | `watch` for 100 frames |
+| Logic rate | 25 ticks a second: a running hog moves every second frame, twice after a dropped frame | position logged every frame |
+| Running speed | 52 units a tick, **1,300 units a second** (OpenHogs: 480, decision 6) | Boot Camp, UP held for 100 frames |
+| Hog position | the POG's position, in map units (the Boot Camp hog starts at −11392, 1504, −5952; POG −11392, 1510, −5952) | RAM against `CAMP.POG` |
+
+**Where things are in a match** (European release): the match object's
+pointer is at 0x800F6F08; in it the turn mode at +0x4B0, the turn time in
+hundredths at +0x42C (9900 in the Boot Camp: 99 s), the team in play at
++0x49C, whose hog is at +0xC. A hog object has its position record's
+pointer at +0x14 (three int32: x, height, z), its health × 128 at +0x5C
+(6400: the Boot Camp's 50), its state at +0x26C and its class table at
++0x64 (0x80082480). The campaign's mission number is the byte at
+0x8002B5D1.
+
+**Save states** (`C:\PS1\states`, not in the repository): `title`,
+`mainmenu`, `squad-new` (a new campaign's squad page), `mission-00` (the
+Boot Camp after loading) and `mission-00-turn` (its first turn).
 
 ## Differences that feed the next blocks
 
 | Topic | PC | PlayStation | Source | Block |
 |-------|----|-------------|--------|-------|
 | Code | the PlayStation's, ported to floating point | packed modules, integer maths | this page | – |
-| Clock | hundredths of a second (ms / 10) | hundredths of a second (about 2 per 50 Hz frame, measured) | emulator, `0x520878` | – |
+| Clock | hundredths of a second (ms / 10) | hundredths of a second (2 per 50 Hz frame, measured) | emulator, `0x520878` | – |
+| Logic rate | – | 25 ticks a second (PAL) | emulator | 32, 33 |
+| Running speed | OpenHogs 480 units/s (from the stride) | 1,300 units/s (52 a tick) | emulator | 32 (decision 6) |
 | Ammunition timers | as the table | 4/5 of the PC's: shorter fuses | ammunition table | 33 (decision 188) |
 | Damage and blast radius | as the table | identical | ammunition table | 33 |
 | Mission order, turn times | as the tables | identical | campaign tables | 33 |
@@ -175,9 +197,10 @@ see "Still to do" below.
 
 - Find what the ammunition's fuse counts (clock or match ticks) and
   settle decision 188.
-- Find the hogs, the turn and the clock in the match's RAM (`ram` dumps
-  before and after a known change) and log them with `watch`.
-- Save states at the start of each mission (`save mission-NN`), and the
-  same views in OpenHogs' debug environment.
+- Turning, backward and swimming speeds and the jump (decisions 6, 7)
+  with the same `watch` method; the hog's heading field is not found yet.
+- Save states at the start of the other missions (`save mission-NN`, with
+  the mission number poked at 0x8002B5D1 on the squad page), and the same
+  views in OpenHogs' debug environment.
 - Read the PlayStation's AI (the walk before shooting), the turn music and
   the hard mode in the match module, now that the functions are paired.
