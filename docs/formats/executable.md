@@ -183,6 +183,9 @@ frame sequences for their moving parts: see [front-end.md](front-end.md).
 
 ## Differences between versions
 
+What the PlayStation's own code says is in
+[executable-ps1.md](executable-ps1.md).
+
 Collected from guides, reviews and fan sites (see the README's Credits);
 they decide what block `version-variants` has to offer. OpenHogs follows
 the PC by default and the PlayStation with `[Game] Version = ps1`

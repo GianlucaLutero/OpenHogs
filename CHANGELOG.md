@@ -5,6 +5,14 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **The PlayStation version as a reference** (`tools/ps1`,
+  `docs/formats/executable-ps1.md`): its code, packed in three disc files
+  behind a small loader, unpacked for Ghidra and paired with the PC's;
+  its data tables compared with the PC's (the same damage, blast radii,
+  mission order and turn times; shorter fuses; other skies on five
+  levels; shared weapon models); a probe that drives PCSX-Redux from text
+  files, for measurements without anyone at the pad.
+
 - **Maps as the original builds them**: terrain tiles turned the way the
   PC's renderer turns them, so paths, shores and snow join without jagged
   edges; **water** as the original draws it, one flat see-through surface
