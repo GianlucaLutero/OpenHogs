@@ -109,3 +109,14 @@ TEST_CASE("Snow falls under the cold sky and rain under the ominous one", "[game
     CHECK(weatherOf(levelSky(level(12), true)) == Weather::Rain);
     CHECK(weatherOf(SkyType::Sunny) == Weather::None);
 }
+
+// Waiting hogs shiver on the executable's cold levels (coldsky, the nights,
+// ominous) and fan themselves elsewhere (FUN_800850E4).
+TEST_CASE("Levels: cold skies for the idle shiver", "[game][levels]") {
+    CHECK(isColdSky(SkyType::Cold));
+    CHECK(isColdSky(SkyType::Night2));
+    CHECK(isColdSky(SkyType::Ominous));
+    CHECK_FALSE(isColdSky(SkyType::Desert));
+    CHECK_FALSE(isColdSky(SkyType::Sunset));
+    CHECK_FALSE(isColdSky(SkyType::Toy));
+}

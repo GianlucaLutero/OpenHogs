@@ -22,6 +22,7 @@
 #include <glm/gtc/constants.hpp>
 
 #include <cmath>
+#include <map>
 #include <set>
 #include <string>
 
@@ -125,9 +126,9 @@ TEST_CASE("AnimationPlayer: changes of animation are cross-faded", "[game][anima
 }
 
 // Idle behaviour must be reproducible (same seed, same sequence), differ
-// between hogs, consist mostly of standing, and every fidget must be
-// followed by standing again.
-TEST_CASE("IdleAnimator: reproducible, mostly standing, fidgets return to standing", "[game][idle]") {
+// between hogs and consist mostly of standing (the executable stands 40
+// times in 45).
+TEST_CASE("IdleAnimator: reproducible, mostly standing", "[game][idle]") {
     const auto animations = makeAnimations();
     struct Idler {
         AnimationPlayer player;
@@ -143,7 +144,6 @@ TEST_CASE("IdleAnimator: reproducible, mostly standing, fidgets return to standi
     int standingSteps = 0;
     int differences = 0;
     std::set<std::size_t> played;
-    std::size_t previous = first.player.animation();
     const int steps = 50 * 120;  // two minutes
     for (int i = 0; i < steps; ++i) {
         for (auto* idler : {&first, &same, &other}) {
@@ -154,16 +154,68 @@ TEST_CASE("IdleAnimator: reproducible, mostly standing, fidgets return to standi
         REQUIRE(first.player.frame() == same.player.frame());
         differences += first.player.animation() != other.player.animation() ? 1 : 0;
         standingSteps += first.player.animation() == kStandingAnimation ? 1 : 0;
-
-        if (first.player.animation() != previous && previous != kStandingAnimation) {
-            REQUIRE(first.player.animation() == kStandingAnimation);
-        }
-        previous = first.player.animation();
         played.insert(first.player.animation());
     }
     CHECK(standingSteps > steps / 2);
     CHECK(played.size() > 1);  // some fidgets happened
     CHECK(differences > 0);
+}
+
+// The executable's rule picks the idle animation from the hog's state: a
+// weapon in hand keeps it standing, a gas makes it sneeze or look
+// gormless, wounds or tiredness make it pant, officers strike the Lord
+// Flash-Heart pose, and the level's climate decides between shivering and
+// fanning. Players read a hog's state from these.
+TEST_CASE("IdleAnimator: the executable's choice follows the hog's state", "[game][idle]") {
+    const auto countChoices = [](IdleAnimator& idle, const IdleState& state) {
+        std::map<std::size_t, int> counts;
+        for (int i = 0; i < 4500; ++i) ++counts[idle.choose(state)];
+        return counts;
+    };
+    IdleAnimator idle(3);
+
+    IdleState armed;
+    armed.weaponInHand = true;
+    CHECK(countChoices(idle, armed) == std::map<std::size_t, int>{{kStandingAnimation, 4500}});
+
+    IdleState gassed;
+    gassed.underEffect = true;
+    auto counts = countChoices(idle, gassed);
+    CHECK(counts.size() == 2);
+    CHECK(counts[kSneezeAnimation] == Approx(4500 * 3 / 16).margin(120));
+
+    IdleState hurt;
+    hurt.health = 10.0f;
+    CHECK(countChoices(idle, hurt).begin()->first == kVeryWoundedAnimation);
+    IdleState tired;
+    tired.fatigueTicks = 250.0f;
+    CHECK(countChoices(idle, tired).size() == 1);
+
+    counts = countChoices(idle, IdleState{});
+    CHECK(counts[kStandingAnimation] == Approx(4500 * 40 / 45).margin(150));
+    CHECK(counts[kIdleHotAnimation] == Approx(100).margin(40));
+    CHECK(counts.count(kIdleColdAnimation) == 0);
+    CHECK(counts.count(kFlashHeartAnimation) == 0);
+    CHECK(counts[kThinkingAnimation] == Approx(100).margin(40));
+
+    IdleState officer;
+    officer.officer = true;
+    idle.setColdClimate(true);
+    counts = countChoices(idle, officer);
+    CHECK(counts[kFlashHeartAnimation] == Approx(300).margin(70));
+    CHECK(counts.count(kLookAroundAnimation) == 0);
+    CHECK(counts[kIdleColdAnimation] > 0);
+}
+
+// Running tires a hog (a tick of running counts one, the executable's
+// +0x114), resting takes it off; past 249 ticks it pants when it stops.
+TEST_CASE("Movement: running tires a hog, resting takes it off", "[game][movement]") {
+    const auto map = flatMap();
+    std::vector<Hog> hogs{makeHog(map, -1500, 0)};
+    runSteps(hogs, map, forward(), 100);  // two seconds: 50 ticks
+    CHECK(hogs[0].fatigueTicks == Approx(50.0f).margin(1.0f));
+    runSteps(hogs, map, MovementInput{}, 50);  // one second of rest
+    CHECK(hogs[0].fatigueTicks == Approx(25.0f).margin(1.5f));
 }
 
 // A hog that stops running (or lands) must go back to standing instead of

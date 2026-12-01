@@ -228,6 +228,7 @@ private:
     scene::CharacterLibrary library_;
     game::World world_;
     game::ChaseCamera camera_;
+    float cameraLookHeight_ = 180.0f;  // how far above the hog's feet the camera looks
     game::FixedTimestep timestep_;
     bool paused_ = false;
     ui::PauseMenu pauseMenu_;

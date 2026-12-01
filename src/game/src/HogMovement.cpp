@@ -6,6 +6,7 @@
 
 #include <glm/gtc/constants.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <random>
@@ -330,15 +331,17 @@ void groundStep(std::vector<Hog>& hogs, std::size_t hogIndex, const MovementInpu
 
 } // namespace
 
-int hogSpeed(const Hog& hog) {
+std::size_t hogSpeedIndex(const Hog& hog) {
     std::size_t index = 0;
     if (hog.rank) {
         index = rankSpec(*hog.rank).textEntry - kFirstRankText;
     } else if (hog.mapRank >= 0) {
         index = static_cast<std::size_t>(hog.mapRank);
     }
-    return index < kRankSpeeds.size() ? kRankSpeeds[index] : kRankSpeeds[0];
+    return index < kRankSpeeds.size() ? index : 0;
 }
+
+int hogSpeed(const Hog& hog) { return kRankSpeeds[hogSpeedIndex(hog)]; }
 
 int forwardAmount(const Hog& hog) {
     // FUN_800a5528: the control times the speed / 16, then slowed by wounds.
@@ -421,6 +424,19 @@ MovementEvents moveHog(std::vector<Hog>& hogs, std::size_t hogIndex, const Movem
         }
     }
 
+    // Tiredness (the executable's +0x114): a tick of running adds one,
+    // swimming two, resting takes one off; walking back changes nothing.
+    {
+        const float tickCount = dt * kTicksPerSecond;
+        switch (hog.motion.state) {
+        case MotionState::Running: hog.fatigueTicks += tickCount; break;
+        case MotionState::Swimming: hog.fatigueTicks += 2.0f * tickCount; break;
+        case MotionState::WalkingBack: break;
+        default: hog.fatigueTicks -= tickCount; break;
+        }
+        hog.fatigueTicks = std::clamp(hog.fatigueTicks, 0.0f, kMaxFatigueTicks);
+    }
+
     // Standing still: the held animation (aiming, firing) if there is one,
     // otherwise the idle behaviour chooses.
     if (hog.motion.state == MotionState::Standing) {
@@ -429,7 +445,13 @@ MovementEvents moveHog(std::vector<Hog>& hogs, std::size_t hogIndex, const Movem
         } else if (hog.held) {
             hog.animation.play(hog.held->animation, hog.held->repeat);
         } else {
-            hog.idle.update(hog.animation, animations);
+            IdleState idle;
+            idle.weaponInHand = hog.drawnWeapon.has_value();
+            idle.underEffect = hog.poisoned || hog.asleep || hog.madnessSecondsLeft > 0.0f || hog.controlsReversed;
+            idle.health = hog.health;
+            idle.fatigueTicks = hog.fatigueTicks;
+            idle.officer = hogSpeedIndex(hog) >= kFirstOfficerIndex && hogSpeedIndex(hog) <= kLastOfficerIndex;
+            hog.idle.update(hog.animation, animations, idle);
         }
     }
 

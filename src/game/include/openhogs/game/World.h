@@ -141,6 +141,10 @@ public:
     void damageMapObject(std::size_t object, float amount, std::vector<GameEvent>& events);
     // Training mode (the Boot Camp, Training.h): set before the first update.
     void setTraining(bool training);
+    // A cold or night level: waiting hogs shiver instead of fanning
+    // themselves (IdleAnimator; the executable's match +0x330, set from
+    // the level's sky).
+    void setColdClimate(bool cold);
     bool training() const { return training_; }
     // Hides map objects until an objective reveals them (Objectives.h).
     void hideObjects(const std::vector<std::size_t>& objects);
