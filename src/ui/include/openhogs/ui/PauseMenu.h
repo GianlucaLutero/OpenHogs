@@ -7,6 +7,7 @@
 //     MASTER VOLUME   a bar of 20 notches, changed with left / right
 //     SFX VOLUME      the same for the sound effects
 //     SPEECH ON/OFF   the hogs' and the sergeant's voices
+//     VIBRATION ON    the PlayStation only, greyed out (see below)
 //     ABORT MISSION   (ABORT SKIRMISH outside the campaign)
 //                     -> ARE YOU SURE?  YES: leave the match / NO: back
 //
@@ -31,8 +32,11 @@ struct PauseResult {
 
 class PauseMenu {
 public:
-    // `campaign`: the abort item says ABORT MISSION.
-    PauseMenu(const UiStrings& strings, bool campaign);
+    // `campaign`: the abort item says ABORT MISSION. `vibration`: the
+    // PlayStation's VIBRATION line before it, shown greyed out and skipped,
+    // as the emulator shows it with a pad that cannot vibrate (OpenHogs
+    // makes no pad vibrate; decision 193).
+    PauseMenu(const UiStrings& strings, bool campaign, bool vibration = false);
 
     // Shows the first page again with the volumes in use (called each time
     // the game pauses).
@@ -44,7 +48,7 @@ public:
     bool confirming() const { return confirming_; }
 
     // The menu's items, in their order on the screen.
-    enum Item { kContinue, kMasterVolume, kSfxVolume, kSpeech, kAbort };
+    enum Item { kContinue, kMasterVolume, kSfxVolume, kSpeech, kAbort, kVibration };
     enum ConfirmItem { kYes, kNo };
 
     // A volume bar's lit notches out of kVolumeNotches (the executable
@@ -75,6 +79,10 @@ struct OriginalPauseLayout {
     // The rows, from the panel's top: the title, then the five items.
     static constexpr float kTitleY = 30.0f;
     static constexpr float kItemY[5] = {85.0f, 115.0f, 165.0f, 225.0f, 265.0f};
+    // With the PlayStation's VIBRATION line the last three rows move up to
+    // make room (the emulator: the voices, vibration and abort lines a
+    // line apart under the second bar).
+    static constexpr float kItemYWithVibration[6] = {85.0f, 115.0f, 165.0f, 215.0f, 245.0f, 275.0f};
     // A volume bar: 25 pixels under its item's name, starting 117 left of
     // the centre.
     static constexpr float kBarDrop = 25.0f;

@@ -372,6 +372,7 @@ namespace {
 const glm::vec4 kPauseTitle{0.0f, 1.0f, 0.0f, 1.0f};
 const glm::vec4 kPauseSelected{1.0f, 1.0f, 1.0f, 1.0f};
 const glm::vec4 kPauseOther{0.5f, 0.5f, 0.5f, 1.0f};
+const glm::vec4 kPauseDisabled{0.3f, 0.3f, 0.3f, 1.0f};  // the PlayStation's greyed VIBRATION line
 const glm::vec4 kPauseBarSelected{1.0f, 40.0f / 255.0f, 40.0f / 255.0f, 1.0f};
 const glm::vec4 kPauseBarOther{0.5f, 40.0f / 255.0f, 40.0f / 255.0f, 1.0f};
 const glm::vec4 kPauseVeil{0.0f, 0.0f, 0.0f, 0.5f};
@@ -427,13 +428,15 @@ void OriginalHud::drawPauseMenu(Interface& userInterface, const ui::PauseMenu& p
     drawPauseFrame(ui, centreX - Layout::kHalfWidth, top, centreX + Layout::kHalfWidth, centreY + Layout::kHalfHeight);
     style.colour = kPauseTitle;
     ui.drawText(font, menu.title(), centreX, top + Layout::kTitleY, style);
-    for (std::size_t i = 0; i < menu.items().size() && i < 5; ++i) {
+    const bool withVibration = menu.items().size() == 6;
+    for (std::size_t i = 0; i < menu.items().size() && i < 6; ++i) {
         const auto& item = menu.items()[i];
         const bool selected = i == menu.selectedIndex();
-        style.colour = selected ? kPauseSelected : kPauseOther;
+        style.colour = !item.enabled ? kPauseDisabled : selected ? kPauseSelected : kPauseOther;
         style.align = render::TextAlign::Centre;
         const std::string text = item.kind == ui::MenuItem::Kind::Choice ? item.label + " " + item.choiceText() : item.label;
-        ui.drawText(font, text, centreX, top + Layout::kItemY[i], style);
+        const float rowY = withVibration ? Layout::kItemYWithVibration[i] : Layout::kItemY[i];
+        ui.drawText(font, text, centreX, top + rowY, style);
         if (item.kind != ui::MenuItem::Kind::Slider) continue;
         // The bar: the lit notches in red over the 20 notches of the scale.
         const int lit = pause.litNotches(static_cast<ui::PauseMenu::Item>(item.id));
@@ -444,7 +447,7 @@ void OriginalHud::drawPauseMenu(Interface& userInterface, const ui::PauseMenu& p
             if (notch < lit) litPart += "I ";
         }
         style.align = render::TextAlign::Left;
-        const float barY = top + Layout::kItemY[i] + Layout::kBarDrop;
+        const float barY = top + rowY + Layout::kBarDrop;
         ui.drawText(font, scale, centreX + Layout::kBarLeft, barY, style);
         style.colour = selected ? kPauseBarSelected : kPauseBarOther;
         ui.drawText(font, litPart, centreX + Layout::kBarLeft, barY, style);

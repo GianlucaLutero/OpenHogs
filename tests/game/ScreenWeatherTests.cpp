@@ -81,3 +81,14 @@ TEST_CASE("Only the PlayStation rules draw weather and drop the fog", "[game][we
     CHECK(ps1.playStationWater);
     CHECK_FALSE(pc.playStationWater);
 }
+
+TEST_CASE("Only the PC shows the team strength tube; only the PlayStation the vibration line", "[game][hud]") {
+    // The emulator shows no strength tube at the start of a round and a
+    // VIBRATION line in the pause menu; the PC has the tube and no line.
+    const auto pc = versionRules(GameVersion::Pc);
+    const auto ps1 = versionRules(GameVersion::PlayStation);
+    CHECK(pc.teamStrengthBox);
+    CHECK_FALSE(pc.pauseVibration);
+    CHECK_FALSE(ps1.teamStrengthBox);
+    CHECK(ps1.pauseVibration);
+}

@@ -15,6 +15,8 @@ namespace {
 // Entry numbers in fetext.
 constexpr std::size_t kFeYes = 6;
 constexpr std::size_t kFeNo = 7;
+constexpr std::size_t kFeVibrationOn = 347;   // the PlayStation's pause menu
+constexpr std::size_t kFeVibrationOff = 348;
 constexpr std::size_t kFeReallyQuitApp = 148;  // the PC's quit question (screen 43)
 constexpr std::size_t kFeMainMenu = 8;
 constexpr std::size_t kFeOnePlayer = 9;
@@ -206,6 +208,8 @@ UiStrings loadUiStrings(const std::vector<std::string>& frontEndText, const std:
     const auto& fe = frontEndText;
     take(strings.yes, fe, kFeYes);
     take(strings.no, fe, kFeNo);
+    take(strings.vibrationOn, fe, kFeVibrationOn);
+    take(strings.vibrationOff, fe, kFeVibrationOff);
     take(strings.mainMenu, fe, kFeMainMenu);
     take(strings.onePlayer, fe, kFeOnePlayer);
     take(strings.multiPlayer, fe, kFeMultiPlayer);

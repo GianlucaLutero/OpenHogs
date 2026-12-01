@@ -5,6 +5,10 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **The PlayStation's HUD** (with the PlayStation rules): no team strength
+  tube at the start of a round, and the pause menu's greyed VIBRATION
+  line, as in the emulator.
+
 - **Matches drawn as the PlayStation draws them** (with the PlayStation
   rules, `[Game] Version = ps1`): no distance fog, snow and rain falling
   over the screen with the PlayStation's speeds, the PlayStation's skies

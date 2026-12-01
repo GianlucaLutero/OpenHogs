@@ -175,6 +175,43 @@ ps1`): `VersionRules` turns off the fog, turns on `game::ScreenWeather`,
 picks `LevelInfo::playStationSky` and draws the water plain blue
 (decisions 172, 174, 185, 189, 191).
 
+## The HUD
+
+Seen in the emulator (block 31, MORNING GLORY and the Boot Camp):
+
+- **The same instruments in the same places as the PC:** the angle dial
+  top right with the weapon's icon, the clock with its lamp bottom right,
+  the radar bottom left (a tilted picture of the map that turns with the
+  camera), the power gauge that slides up at the bottom centre while a
+  throw is charged, and the text box that comes down from the top for the
+  Boot Camp's instructions. The pictures are the PlayStation's own (the
+  dial is green), so OpenHogs keeps the PC's.
+- **No team strength tube.** At the start of a round the PC lowers the
+  big tube with each team's strength; the PlayStation shows only GET
+  READY in the middle of the screen.
+- **The weapon menu** (CIRCLE) slides in from the right edge: one grid of
+  4 × 4 slots holding every weapon the hog has (the knife or bayonet, the
+  gun, the grenades with their count...) and SKIP TURN in the last slot,
+  the selected weapon's name in a bar under the grid. There are no
+  category tabs as on the PC; OpenHogs keeps the PC's panel (decision
+  194).
+- **The pause menu** (START): the PC's lines with the voices' line called
+  PIG VOICES and a greyed-out VIBRATION ON before ABORT MISSION (the
+  emulated pad cannot vibrate). The camera pulls back over the field and
+  every hog shows its label, arrows pointing to those off screen.
+- **Labels:** the hog in play's name and health over it in its nation's
+  colour, others' when the camera shows them (SELECT looks at the enemy,
+  with an arrow when the label had to move), as on the PC.
+- **The pad** (its layout in RAM at 0x80130408, one button per control in
+  the order of fetext 349–360): forward UP, back DOWN, left, right,
+  action TRIANGLE (it also passes to the next hog before the first move),
+  fire CROSS, jump SQUARE, weapons menu CIRCLE, aim/look L1, angle down
+  L2, angle up R1, R2, pause START, SELECT.
+
+Under the PlayStation rules OpenHogs leaves out the strength tube and
+adds the greyed VIBRATION line (`VersionRules::teamStrengthBox`,
+`pauseVibration`; decision 193).
+
 ## The emulator
 
 `tools/ps1/emulator/openhogs_probe.lua` runs inside PCSX-Redux
@@ -241,11 +278,14 @@ campaign or a memory card save. The emulator runs with `-interpreter`.
 | Distance fog | per sky (afSetFog) | none | GTE registers never set | done in 30 (decision 172) |
 | Weather | none (empty routine) | snow and rain over the screen | RAM in the emulator | done in 30 (decision 191) |
 | Water | pale grey-blue, half transparent | deep blue, nearly opaque | emulator | done in 30 (decision 185) |
-| Overall brightness | – | darker in the emulator's pictures | emulator | open (decision 192) |
+| Overall brightness | – | darker in the emulator's pictures | emulator | OpenHogs keeps its own (decision 192) |
 | Weapons in the hand | a model per weapon | shared models | weapon table | 32 |
 | Animation numbers | 93 animations | another numbering (mines: 53 for 77) | weapon table | 32 |
 | Jump rules | 15 / 20 / 25 ticks | the same ticks | `FUN_800A5A90` | 32 |
 | Front end | rewritten for Windows | the PlayStation's menus in `ALLMOD.MAD` | function map | 31, 35 |
+| Team strength tube | at the start of each round | none | emulator | done in 31 |
+| Pause menu | five lines | a greyed VIBRATION line more | emulator | done in 31 (decision 193) |
+| Weapon menu | tabs over a 3 × 4 grid | one 4 × 4 grid, sliding in from the right | emulator | PC panel kept (decision 194) |
 | Cameras | – | 17 named cameras (track, fixed, death, trail, manual, circle, level view, first person, top-down, isometric, ammo, rifle, place object, barrel, "Tomb Raider", indirect fire) | strings of the match module | 32 |
 | Objects | 22 more before the ammunition | – | weapon table | – |
 
