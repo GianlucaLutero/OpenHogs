@@ -229,28 +229,48 @@ TEST_CASE("MapCollision: step onto low boxes, stop at tall ones, pass under high
     CHECK_FALSE(map.hitsObstacle({0, 0, 1000}));
 }
 
-// The run cycle stays on the spot, so the game moves the hog: at the speed
-// measured from the stride, along the direction it faces, with two
-// footsteps per cycle of the animation.
-TEST_CASE("Movement: running moves the hog along its facing at the running speed", "[game][movement]") {
+// The run cycle stays on the spot, so the game moves the hog, as the
+// executable does: 52 units a tick for a grunt (speed 13), 1,300 units a
+// second as measured in the emulator, along the direction it faces; the
+// cycle steps 52/64 of a frame a tick, with two footsteps per cycle.
+TEST_CASE("Movement: running moves the hog along its facing at the executable's speed", "[game][movement]") {
     const auto map = flatMap();
     std::vector<Hog> hogs{makeHog(map, 0, 0)};
     hogs[0].yawRadians = glm::half_pi<float>();  // facing -Z
 
     const auto events = runSteps(hogs, map, forward(), 50);  // one second
 
-    CHECK(events.distanceMoved == Approx(kRunSpeed).margin(1.0));
-    checkClose(hogs[0].position, {0, 0, -kRunSpeed}, 1.0);
+    CHECK(forwardAmount(hogs[0]) == 52);
+    CHECK(events.distanceMoved == Approx(1300.0f).margin(1.0));
+    checkClose(hogs[0].position, {0, 0, -1300.0f}, 1.0);
     CHECK(hogs[0].motion.state == MotionState::Running);
     CHECK(hogs[0].animation.animation() == kRunAnimation);
-    // 25 frames of a 12-frame cycle: two cycles, four footsteps.
-    CHECK(events.footsteps == 4);
+    CHECK(hogs[0].animation.rate() == Approx(52.0f / 64.0f));
+    // 20.3 frames of a 12-frame cycle: footsteps at frames 6, 12 and 18.
+    CHECK(events.footsteps == 3);
+}
+
+// The rank table gives the officers and the snipers more speed (15 and
+// 14), and walking back is half the control (-32), unslowed by wounds:
+// these decide how far a hog gets in its turn.
+TEST_CASE("Movement: ranks run at their own speed; walking back is slower", "[game][movement]") {
+    const auto map = flatMap();
+    Hog hog = makeHog(map, 0, 0);
+    CHECK(hogSpeed(hog) == 13);
+    CHECK(backwardAmount(hog) == -26);
+    hog.rank = RankId::Hero;
+    CHECK(hogSpeed(hog) == 15);
+    CHECK(forwardAmount(hog) == 60);
+    hog.rank = RankId::Sniper;
+    CHECK(hogSpeed(hog) == 14);
+    hog.rank.reset();
+    hog.mapRank = 4;  // a map's COMMANDO
+    CHECK(hogSpeed(hog) == 15);
 }
 
 // A hurt hog runs with the wounded cycles, as the executable picks them
-// (FUN_0046b1e0: 25 health or less, then 10 or less), and covers the same
-// ground, since the executable moves it by the control's amount whatever
-// the cycle. Players read a hog's state from its gait.
+// (FUN_0046b1e0: 25 health or less, then 10 or less), and more slowly.
+// Players read a hog's state from its gait.
 TEST_CASE("Movement: hurt hogs run with the wounded cycles", "[game][movement]") {
     CHECK(runAnimationFor(100.0f) == kRunAnimation);
     CHECK(runAnimationFor(25.5f) == kRunAnimation);
@@ -262,11 +282,15 @@ TEST_CASE("Movement: hurt hogs run with the wounded cycles", "[game][movement]")
     hogs[0].health = 20.0f;
     const auto events = runSteps(hogs, map, forward(), 50);
     CHECK(hogs[0].animation.animation() == kWoundedRunAnimation);
-    CHECK(events.distanceMoved == Approx(kRunSpeed).margin(1.0));
+    // Two thirds of 52 units a tick (FUN_800a5528), a third at 10 or less.
+    CHECK(events.distanceMoved == Approx(34.0f * 25.0f).margin(1.0));
+    hogs[0].health = 10.0f;
+    CHECK(forwardAmount(hogs[0]) == 17);
 }
 
-// Turning works on the spot at a fixed rate, and stays possible when the
-// movement allowance is used up (to face a target later); walking and
+// Turning works on the spot, speeding up as in the executable (4 units of
+// 4096 the first tick, 4 more each tick up to 32), and stays possible when
+// the movement allowance is used up (to face a target later); walking and
 // jumping then do nothing.
 TEST_CASE("Movement: turning on the spot, and no walking without movement left", "[game][movement]") {
     const auto map = flatMap();
@@ -278,9 +302,13 @@ TEST_CASE("Movement: turning on the spot, and no walking without movement left",
 
     runSteps(hogs, map, input, 50, false);
 
-    CHECK(hogs[0].yawRadians == Approx(glm::radians(kTurnDegreesPerSecond)).margin(0.01));
+    // One second: 4 + 8 + ... + 32 over the first 8 ticks, then 17 x 32.
+    CHECK(hogs[0].yawRadians == Approx(688.0f / 4096.0f * glm::two_pi<float>()).margin(0.005));
     checkClose(hogs[0].position, {0, 0, 0});
     CHECK(hogs[0].motion.state == MotionState::Turning);
+    // The executable steps the turning cycle backwards when turning left,
+    // a frame a tick at full speed.
+    CHECK(hogs[0].animation.rate() == Approx(-1.0f));
 }
 
 // Gentle slopes are followed; a slope steeper than kMaxWalkableSlope stops
@@ -298,7 +326,7 @@ TEST_CASE("Movement: follows gentle ground, stops at a cliff", "[game][movement]
     runSteps(hogs, map, forward(), 100);  // two seconds: would reach x = 960
 
     CHECK(hogs[0].position.x > 500.0f);  // climbed the gentle slope
-    CHECK(hogs[0].position.x < 520.0f);  // but stopped where the cliff starts
+    CHECK(hogs[0].position.x < 530.0f);  // but stopped where the cliff starts (steps of 26 units)
     CHECK(hogs[0].position.y == Approx(map.terrain().heightAt(hogs[0].position.x, 0.0f)).margin(0.5));
 }
 
@@ -359,8 +387,10 @@ TEST_CASE("Movement: hogs block each other but can step apart", "[game][movement
     CHECK(stacked[0].position.x < -200.0f);  // walked out of the other hog
 }
 
-// A jump rises to v^2 / 2g above the take-off, carries the hog forward
-// when it was running, and ends with the landing animation, then standing.
+// A running jump takes off at once at 74 units a tick (52 / 2 + 48) and,
+// as in the emulator, peaks about 270 units up and lands about 510 units
+// on, the forward part starting on the fourth tick; then the landing
+// animation, then standing.
 TEST_CASE("Movement: jumping goes up, forward, lands and recovers", "[game][movement]") {
     const auto map = flatMap();
     std::vector<Hog> hogs{makeHog(map, 0, 0)};
@@ -380,16 +410,45 @@ TEST_CASE("Movement: jumping goes up, forward, lands and recovers", "[game][move
         landed = events.landed;
     }
     REQUIRE(landed);
-    const float expectedApex = kJumpUpSpeed * kJumpUpSpeed / (2.0f * kGravity);  // 169 units
-    CHECK(highest == Approx(expectedApex).margin(20.0f));
-    const float expectedDistance = kJumpForwardSpeed * 2.0f * kJumpUpSpeed / kGravity;  // 360 units
-    CHECK(hogs[0].position.x == Approx(expectedDistance).margin(25.0f));
+    CHECK(highest == Approx(274.0f).margin(15.0f));
+    CHECK(hogs[0].position.x == Approx(508.0f).margin(30.0f));
     CHECK(hogs[0].position.y == 0.0f);
     CHECK(hogs[0].motion.state == MotionState::Landing);
     CHECK(hogs[0].animation.animation() == kJumpEndAnimation);
 
     runSteps(hogs, map, MovementInput{}, 50);
     CHECK(hogs[0].motion.state == MotionState::Standing);
+}
+
+// A standing jump first crouches through animation 8 (14 frames, 0.56 s),
+// then rises at 48 units a tick to 130 units and lands 354 units ahead,
+// as measured in the emulator; pressing jump again at once does nothing
+// (15 ticks between jumps).
+TEST_CASE("Movement: a standing jump crouches first", "[game][movement]") {
+    const auto map = flatMap();
+    std::vector<Hog> hogs{makeHog(map, 0, 0)};
+    MovementInput jump;
+    jump.jump = true;
+    const auto animations = makeAnimations();
+
+    moveHog(hogs, 0, jump, true, kStep, map, animations);
+    CHECK(hogs[0].motion.state == MotionState::JumpStart);
+    CHECK(hogs[0].animation.animation() == kJumpStartAnimation);
+    CHECK(hogs[0].motion.jumpSpeed == 48.0f);
+
+    float highest = 0.0f;
+    int stepsOnGround = 0;
+    bool landed = false;
+    for (int i = 0; i < 200 && !landed; ++i) {
+        const auto events = moveHog(hogs, 0, MovementInput{}, true, kStep, map, animations);
+        if (hogs[0].motion.state == MotionState::JumpStart) ++stepsOnGround;
+        highest = std::max(highest, hogs[0].position.y);
+        landed = events.landed;
+    }
+    REQUIRE(landed);
+    CHECK(stepsOnGround * kStep == Approx(11.0 / 25.0).margin(0.05));  // the test animations have 12 frames
+    CHECK(highest == Approx(130.0f).margin(10.0f));
+    CHECK(hogs[0].position.x == Approx(354.0f).margin(25.0f));
 }
 
 // Walking off the edge of a bridge or a cliff makes the hog fall; the
@@ -408,7 +467,8 @@ TEST_CASE("Movement: walking off a ledge falls and reports the fall height", "[g
     CHECK(hogs[0].position.x > 200.0f);
 }
 
-// Water tiles make the hog swim: slower, with the swimming animation, a
+// Water tiles make the hog swim: slower (16 units a tick at most, the
+// executable's limit), with the swimming animation, a
 // splash when it goes in, and no jumping out of the water.
 TEST_CASE("Movement: swimming in water is slower and has its own animation", "[game][movement]") {
     auto terrain = makeTerrain([](int, int) { return 0; });
@@ -425,9 +485,9 @@ TEST_CASE("Movement: swimming in water is slower and has its own animation", "[g
     CHECK(events.enteredWater);
     CHECK(hogs[0].motion.state == MotionState::Swimming);
     CHECK(hogs[0].animation.animation() == kSwimAnimation);
-    // 100 units on land, then at half speed for the rest of the time.
-    const float onLand = 100.0f / kRunSpeed;
-    CHECK(hogs[0].position.x == Approx((2.0f - onLand) * kRunSpeed * kSwimSpeedFactor).margin(15.0f));
+    // 100 units on land, then at most 16 units a tick (400 units a second).
+    const float onLand = 100.0f / 1300.0f;
+    CHECK(hogs[0].position.x == Approx((2.0f - onLand) * 400.0f).margin(30.0f));
 
     MovementInput jump;
     jump.jump = true;
@@ -541,7 +601,7 @@ TEST_CASE("World: only the active hog follows the input", "[game][world]") {
     for (int i = 0; i < 25; ++i) {
         world.update(kStep, PlayerInput{forward()}, animations);
     }
-    CHECK(world.hogs()[0].position.x == Approx(kRunSpeed / 2.0f).margin(1.0));
+    CHECK(world.hogs()[0].position.x == Approx(1300.0f / 2.0f).margin(1.0));
     CHECK(world.hogs()[1].position.x == 0.0f);
     CHECK(world.timeSeconds() == Approx(0.5));
 

@@ -229,6 +229,55 @@ Seen in the emulator (block 31):
   cursor; YES starts the Boot Camp, NO goes straight to the campaign map
   and mission 1, with no points (decision 196).
 
+## Movement
+
+Read in the match module and logged in the emulator (block 32, the Boot
+Camp's grunt; one tick is 1/25 s). The PC's code is the same port
+(`FUN_0046a9b0`, `FUN_0046b1e0`, `FUN_0046afc0`) with the same rank table.
+
+**The hog object** (European release): position record at +0x14, health
+× 128 at +0x5C, the animation playing at +0x94 (and +0x2F8), its speed
+factor at +0xAC (4096 / the animation's frame count), the cycle counter
+at +0x2EC (4096 a cycle), the heading at +0xC8 (4096 a turn), the jump
+counter at +0x100, the jump's pitch, heading and speed at +0x164, +0x168
+and +0x16C, the controls of the tick at +0x2A4 (bits: 1 forward, 2 back,
+4 turn, 8 jump, 0x10 scramble, 0x20 swim) with their amounts at +0x2C8,
++0x2CC, +0x2D0, +0x2D8 and +0x2DC, the speed at +0x354. The **rank table**
+is at 0x800F37B8 (PC VA 0x4D02E0), 0x80 bytes a rank in gtext order from
+GRUNT: health × 128 (6400 for the grunt's 50) and speed (13; 14 for the
+sniper, the spy and two other classes; 15 for the commando, the hero, the
+ace, the legend and two other classes).
+
+**Moving** (`FUN_800A5528`): the control's amount (64 forwards, −32
+backwards; the computer uses the same 64) times the speed / 16: 52 units
+a tick running, 26 back. Running is slowed to two thirds at 25 health or
+less and to a third at 10 or less (unless a timed effect runs); walking
+back is not. In water the amount is limited to 16 either way; climbing a
+step (scramble) to 4.
+
+**Turning** (`FUN_800A5994`): the heading changes by the amount each
+tick; the pad gives 4 the first tick, 4 more each tick up to 32 (70° a
+second); the computer turns 32 at once.
+
+**The cycles** (`FUN_800A5C54`): the counter steps by the speed factor ×
+the amount / 64 for the run cycle, / 36 and / 15 for the wounded ones,
+/ 16 walking back or swimming, / 32 turning (backwards when turning
+left), / 4 scrambling; other animations step by the factor alone, one
+frame a tick, 25 frames a second. The run cycle so plays 52/64 of a
+frame a tick and covers 1,024 units a cycle.
+
+**Jumping** (`FUN_800A5A90`, `FUN_800AAB64`): allowed 15 ticks after the
+last press (20, 25 when hurt), not from water, lava or a wall tile. A
+standing or backward jump plays animation 8 (14 ticks) first; a running
+one starts at once with animation 9. The take-off speed is |amount| / 2 +
+48 (48, 61, 74), handed to the engine's rigid body with pitch 0x400. In
+the log the hog rises at that speed, slowed each tick to about 96.5 %
+and by 9.7 units, and moves on about 48 units a tick (fading 2.3 % a
+tick) from its fourth tick in the air, whatever the take-off speed: a
+standing jump peaks 129 units up and lands 354 units ahead after 11
+ticks, a running one peaks about 265 units up. Animation 10 follows,
+cut short by any movement.
+
 ## The emulator
 
 `tools/ps1/emulator/openhogs_probe.lua` runs inside PCSX-Redux
@@ -285,7 +334,8 @@ campaign or a memory card save. The emulator runs with `-interpreter`.
 | Code | the PlayStation's, ported to floating point | packed modules, integer maths | this page | – |
 | Clock | hundredths of a second (ms / 10) | hundredths of a second (2 per 50 Hz frame, measured) | emulator, `0x520878` | – |
 | Logic rate | – | 25 ticks a second (PAL) | emulator | 32, 33 |
-| Running speed | OpenHogs 480 units/s (from the stride) | 1,300 units/s (52 a tick) | emulator | 32 (decision 6) |
+| Running speed | the same code (OpenHogs used 480 units/s from the stride) | 1,300 units/s (52 a tick) | emulator, code | done in 32 (decisions 6, 198) |
+| Turning, walking back, swimming, jumps | the same code | 70°/s, 650 and 400 units/s, measured jumps | emulator, code | done in 32 (decisions 6, 7, 199) |
 | Arrival by parachute | OpenHogs: 1,950 units up, 300 units/s | 4,100–4,300 units up, 425 units/s, landing 8–9 s after the title | emulator | 33 (decision 171) |
 | Ammunition timers | as the table | 4/5 of the PC's: shorter fuses | ammunition table | 33 (decision 188) |
 | Damage and blast radius | as the table | identical | ammunition table | 33 |
@@ -298,7 +348,7 @@ campaign or a memory card save. The emulator runs with `-interpreter`.
 | Overall brightness | – | darker in the emulator's pictures | emulator | OpenHogs keeps its own (decision 192) |
 | Weapons in the hand | a model per weapon | shared models | weapon table | 32 |
 | Animation numbers | 93 animations | another numbering (mines: 53 for 77) | weapon table | 32 |
-| Jump rules | 15 / 20 / 25 ticks | the same ticks | `FUN_800A5A90` | 32 |
+| Jump rules | 15 / 20 / 25 ticks | the same ticks | `FUN_800A5A90` | done in 32 |
 | Front end | rewritten for Windows | the PlayStation's menus in `ALLMOD.MAD` | function map | 31, 35 |
 | Team strength tube | at the start of each round | none | emulator | done in 31 |
 | Pause menu | five lines | a greyed VIBRATION line more | emulator | done in 31 (decision 193) |
@@ -310,8 +360,6 @@ campaign or a memory card save. The emulator runs with `-interpreter`.
 
 - Find what the ammunition's fuse counts (clock or match ticks) and
   settle decision 188.
-- Turning, backward and swimming speeds and the jump (decisions 6, 7)
-  with the same `watch` method; the hog's heading field is not found yet.
 - States for missions 3, 8, 17 and 24 (from a played campaign), and the
   same views in OpenHogs' debug environment (`openhogs --debug --mission
   N`).

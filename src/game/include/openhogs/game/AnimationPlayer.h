@@ -9,7 +9,10 @@
 // doing before, so a hog never snaps from one stance to another.
 //
 // Animations play at scene::kAnimationFramesPerSecond (25), the speed of
-// the original game.
+// the original game, unless a rate is set: the original steps the movement
+// cycles (running, walking back, turning, swimming) by how far the hog
+// moves or turns, so they play faster or slower than 25 frames a second
+// (HogMovement sets the rate every step).
 
 #pragma once
 
@@ -44,6 +47,12 @@ public:
     // Jumps to a frame without cross-fading (e.g. to desynchronise hogs).
     void setFrame(float frame) { frame_ = frame; }
 
+    // Plays the current animation `rate` times as fast as 25 frames a
+    // second; a negative rate plays a looping animation backwards (turning
+    // the other way). Starting another animation sets the rate back to 1.
+    void setRate(float rate) { rate_ = rate; }
+    float rate() const { return rate_; }
+
     // Advances by `seconds`.
     void update(double seconds, const std::vector<formats::Animation>& animations);
 
@@ -68,6 +77,7 @@ private:
     std::size_t animation_ = 0;
     Repeat repeat_ = Repeat::Loop;
     float frame_ = 0.0f;
+    float rate_ = 1.0f;
     bool finished_ = false;
     bool completedCycle_ = false;
 

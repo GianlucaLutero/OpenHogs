@@ -5,6 +5,14 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **Hogs move as in the original** (both rule sets, as the PC's code is
+  the PlayStation's): running 1,300 units a second for a grunt (faster
+  for officers and snipers, slower when hurt), walking back at 650,
+  swimming at 400, turning that speeds up to 70° a second, the run and
+  walk cycles keeping pace with the ground covered, and the measured
+  jumps: a crouch before a standing or backward jump, 130 units up and
+  354 on for a standing jump, higher and longer running.
+
 - **The PlayStation's HUD** (with the PlayStation rules): no team strength
   tube at the start of a round, and the pause menu's greyed VIBRATION
   line, as in the emulator.

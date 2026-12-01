@@ -31,6 +31,7 @@ void AnimationPlayer::play(std::size_t animation, Repeat repeat, bool restart) {
 
     animation_ = animation;
     repeat_ = repeat;
+    rate_ = 1.0f;
     frame_ = 0.0f;
     previousFrame_ = 0.0f;
     finished_ = false;
@@ -62,9 +63,10 @@ void AnimationPlayer::update(double seconds, const std::vector<formats::Animatio
         frame_ = std::min(frame_, lastFrame);
         return;
     }
-    frame_ += static_cast<float>(seconds) * scene::kAnimationFramesPerSecond;
+    frame_ += static_cast<float>(seconds) * scene::kAnimationFramesPerSecond * rate_;
 
     if (repeat_ == Repeat::Once) {
+        frame_ = std::max(frame_, 0.0f);
         if (frame_ >= lastFrame) {
             frame_ = lastFrame;
             finished_ = true;
@@ -75,6 +77,13 @@ void AnimationPlayer::update(double seconds, const std::vector<formats::Animatio
 
     // Looping: frame N is frame 0 again.
     const float frameCount = lastFrame + 1.0f;
+    if (frame_ < 0.0f) {
+        // Played backwards past the first frame: on from the last.
+        frame_ += frameCount * static_cast<float>(1 + static_cast<int>(-frame_ / frameCount));
+        if (frame_ >= frameCount) frame_ -= frameCount;
+        completedCycle_ = true;
+        return;
+    }
     if (frame_ >= frameCount) {
         frame_ -= frameCount * static_cast<float>(static_cast<int>(frame_ / frameCount));
         completedCycle_ = true;
