@@ -77,6 +77,10 @@ Application::Application(const core::VirtualFileSystem& vfs, ApplicationOptions 
 
     if (options.intro) {
         playCutscenes(game::introCutscenes());
+        // Then the title, as the executable shows it the first time the
+        // front end is entered (FUN_0045cfd0).
+        title_ = std::make_unique<TitleScreen>(vfs);
+        if (!title_->available()) title_.reset();
     }
 
     // The original front end's pictures; its background is behind the menus.
@@ -93,6 +97,7 @@ Application::~Application() {
     // window's OpenGL context (members are destroyed in reverse order, this
     // only makes it obvious).
     cutscenes_.reset();
+    title_.reset();
     game_.reset();
     gamepads_.reset();
     campaign_.reset();
@@ -192,6 +197,15 @@ void Application::advanceCutscenes(double seconds) {
     for (double done = 0.0; cutscenes_ && done < seconds; done += kStep) {
         if (!cutscenes_->update(kStep)) cutscenes_.reset();
     }
+}
+
+void Application::showTitle(double seconds) {
+    title_ = std::make_unique<TitleScreen>(vfs_);
+    if (!title_->available()) {
+        title_.reset();
+        return;
+    }
+    title_->update(seconds, *sounds_);
 }
 
 void Application::leaveMatch() {
@@ -363,6 +377,14 @@ void Application::handleEvent(const SDL_Event& event, bool& running) {
         }
         return;
     }
+    if (title_) {
+        // Any key, button or click goes on to the main menu.
+        if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+            event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            title_.reset();
+        }
+        return;
+    }
     if (game_) {
         switch (game_->handleEvent(event)) {
         case GameRequest::LeaveMatch:
@@ -449,6 +471,10 @@ void Application::update(double seconds) {
         if (!cutscenes_->update(seconds)) cutscenes_.reset();
         return;
     }
+    if (title_) {
+        title_->update(seconds, *sounds_);
+        return;
+    }
     if (game_) {
         game_->advance(seconds);
         return;
@@ -523,6 +549,7 @@ std::optional<OriginalScreen> Application::campaignScreen() const {
     case ui::CampaignScreen::Save: return OriginalScreen::SaveBoard;
     case ui::CampaignScreen::NameTeam:
     case ui::CampaignScreen::NameHog: return OriginalScreen::NameEntry;
+    case ui::CampaignScreen::Training: return OriginalScreen::Question;
     }
     return std::nullopt;
 }
@@ -649,6 +676,16 @@ void Application::draw(int width, int height) {
         auto& ui = interface_->renderer();
         ui.begin(width, height);
         cutscenes_->draw(ui);
+        ui.end();
+        return;
+    }
+    if (title_) {
+        glViewport(0, 0, width, height);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        auto& ui = interface_->renderer();
+        ui.begin(width, height);
+        title_->draw(*interface_);
         ui.end();
         return;
     }

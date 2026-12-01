@@ -16,6 +16,7 @@
 #   OriginalHud    - the original's HUD instruments: angle and power gauges, clock
 #   OriginalMenuView - the short menus as the original's brass list menu
 #   SoundPlayer    - mixer, sound device, sounds by name from the banks
+#   TitleScreen    - the original title screen after the start-up videos
 #   MenuControls   - menu keys and sounds
 #
 # The match state lives in the game module, menus and HUD logic in the ui
@@ -38,6 +39,7 @@ add_executable(openhogs
     MenuBackground.cpp
     OriginalHud.cpp
     OriginalMenuView.cpp
+    TitleScreen.cpp
     SoundPlayer.cpp)
 
 target_link_libraries(openhogs PRIVATE

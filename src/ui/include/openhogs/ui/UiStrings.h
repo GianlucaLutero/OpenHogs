@@ -89,6 +89,7 @@ struct UiStrings {
     std::string speechOff = "OFF";
     std::string vibrationOn = "VIBRATION ON";    // the PlayStation's pause menu (fetext 347)
     std::string vibrationOff = "VIBRATION OFF";  // fetext 348
+    std::string playTraining = "PLAY TRAINING MISSION?";  // before the Boot Camp (fetext 141)
     std::string areYouSure = "ARE YOU SURE?";
     std::string pauseYes = "YES";                 // the pause menu's own words (gtext)
     std::string pauseNo = "NO";

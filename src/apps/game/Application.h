@@ -31,6 +31,7 @@
 #include "MenuModels.h"
 #include "OriginalMenuView.h"
 #include "SoundPlayer.h"
+#include "TitleScreen.h"
 
 #include "openhogs/apps/GlWindow.h"
 #include "openhogs/audio/Mixer.h"
@@ -91,6 +92,9 @@ public:
     // screenshot tool, advance them with advanceCutscenes().
     void playCutscenes(std::vector<std::string> paths);
     void advanceCutscenes(double seconds);
+    // Shows the title screen as it is `seconds` after it appeared (for the
+    // screenshot tool).
+    void showTitle(double seconds);
 
     // The current match, if any (for the screenshot tools).
     Game* game() { return game_.get(); }
@@ -154,6 +158,7 @@ private:
     void saveKeyBindings();
     std::unique_ptr<Game> game_;
     std::unique_ptr<CutscenePlayer> cutscenes_;  // videos being played over everything
+    std::unique_ptr<TitleScreen> title_;         // after the start-up videos, until a key
 
     // The debug environment: its start page replaces the menus.
     bool debug_ = false;

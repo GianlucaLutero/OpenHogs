@@ -43,6 +43,35 @@ TEST_CASE("The squad page marks the hogs that go on the mission", "[ui][campaign
     CHECK(items[0].detail == "GRUNT");
     CHECK(menu.menu().selectedItem().label == "START MISSION");
     CHECK(menu.lines().front() == "MISSION 00 : MISSION 0");  // the Boot Camp; no text table: fallback name
+    // START MISSION on the Boot Camp asks first; YES plays it.
+    press(menu, campaign, {MenuInput::Confirm});
+    CHECK(press(menu, campaign, {MenuInput::Confirm}).request == CampaignMenuResult::Request::StartMission);
+    CHECK(campaign.nextMission() == kBootCampMission);
+}
+
+TEST_CASE("Answering NO to PLAY TRAINING MISSION? skips the Boot Camp", "[ui][campaign]") {
+    // Both versions ask before the Boot Camp (the PC's screen 39, seen on
+    // the PlayStation): NO must start mission 1 at once, with no points,
+    // and BACK must return to the squad without playing anything.
+    Campaign campaign(0, kNames);
+    CampaignMenu menu(UiStrings{});
+    menu.showSquad(campaign);
+    press(menu, campaign, {MenuInput::Confirm});
+    REQUIRE(menu.screen() == CampaignScreen::Training);
+    CHECK(menu.menu().title() == "PLAY TRAINING MISSION?");
+    CHECK(menu.menu().selectedItem().label == "YES");
+
+    CHECK(press(menu, campaign, {MenuInput::Back}).request == CampaignMenuResult::Request::None);
+    CHECK(menu.screen() == CampaignScreen::Squad);
+
+    press(menu, campaign, {MenuInput::Confirm});
+    const auto result = press(menu, campaign, {MenuInput::Down, MenuInput::Confirm});
+    CHECK(result.request == CampaignMenuResult::Request::StartMission);
+    CHECK(campaign.nextMission() == 1);
+    CHECK(campaign.points() == 0);
+
+    // Past the Boot Camp, START MISSION starts at once.
+    menu.showSquad(campaign);
     CHECK(press(menu, campaign, {MenuInput::Confirm}).request == CampaignMenuResult::Request::StartMission);
 }
 

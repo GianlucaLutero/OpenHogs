@@ -212,6 +212,23 @@ Under the PlayStation rules OpenHogs leaves out the strength tube and
 adds the greyed VIBRATION line (`VersionRules::teamStrengthBox`,
 `pauseVibration`; decision 193).
 
+## The front end
+
+Seen in the emulator (block 31):
+
+- **Title:** its own picture with "press START button"; OpenHogs shows
+  the PC's title (`title.bmp`, PRESS ANY KEY rippling, decision 195).
+- **Main menu:** ONE PLAYER, MULTI-PLAYER, OPTIONS, CONTROLS (the PC has
+  QUIT APPLICATION instead of CONTROLS, which it keeps under OPTIONS).
+  ONE PLAYER holds NEW GAME, LOAD GAME and blank lines (the PC adds DEATH
+  MATCH and BACK). An "R1 HELP" button bottom left opens help popups
+  (fetext 750 and on). OpenHogs keeps the PC's menus (decision 197).
+- **The squad page:** START MISSION, SAVE TEAM and NEXT MISSION = BOOT
+  CAMP, as on the PC. START MISSION before the Boot Camp asks PLAY
+  TRAINING MISSION? (fetext 141, the PC's screen 39) with YES under the
+  cursor; YES starts the Boot Camp, NO goes straight to the campaign map
+  and mission 1, with no points (decision 196).
+
 ## The emulator
 
 `tools/ps1/emulator/openhogs_probe.lua` runs inside PCSX-Redux

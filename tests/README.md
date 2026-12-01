@@ -40,6 +40,7 @@ tests/
 ├── formats/    tests for src/formats
 ├── game/       tests for src/game (GameTests, MovementTests, WeaponTests, ScreenWeatherTests...)
 ├── audio/      tests for src/audio
+├── ui/         tests for src/ui (MenuTests, CampaignMenuTests, TitleScreenTests...)
 ├── extractor/  tests for src/tools/extractor
 ├── langpack/   tests for src/tools/langpack
 ├── scene/      tests for src/scene

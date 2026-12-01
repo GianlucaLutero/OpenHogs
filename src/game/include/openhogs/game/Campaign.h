@@ -136,6 +136,10 @@ public:
     // and not already in hard mode.
     bool hardMode() const { return hardMode_; }
     void startHardMode();
+    // Answering NO to PLAY TRAINING MISSION?: the campaign goes on to
+    // mission 1 without the Boot Camp, earning nothing. Does nothing past
+    // the Boot Camp.
+    void skipBootCamp();
     int points() const { return points_; }
     const std::vector<SquadMember>& squad() const { return squad_; }
 

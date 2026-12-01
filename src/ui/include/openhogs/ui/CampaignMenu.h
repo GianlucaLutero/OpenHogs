@@ -39,7 +39,9 @@ namespace openhogs::ui {
 // The promotion points of the NAUGHTY PIGS cheat.
 inline constexpr int kNaughtyPigsPoints = 99;
 
-enum class CampaignScreen { Squad, Hog, Promotion, Swap, Results, Load, Save, NameTeam, NameHog };
+// Training: PLAY TRAINING MISSION? (YES / NO), asked by START MISSION
+// while the next mission is the Boot Camp (the executable's screen 39).
+enum class CampaignScreen { Squad, Hog, Promotion, Swap, Results, Load, Save, NameTeam, NameHog, Training };
 
 // The original's numbered saves (savearmy0 ... savearmy7).
 inline constexpr std::size_t kSaveSlots = 8;
@@ -137,6 +139,7 @@ private:
     CampaignMenuResult handleResults(const MenuResponse& response, game::Campaign& campaign);
     CampaignMenuResult chooseResult(int chosen, game::Campaign& campaign);
     CampaignMenuResult handleSave(const MenuResponse& response, game::Campaign& campaign);
+    CampaignMenuResult handleTraining(const MenuResponse& response, game::Campaign& campaign);
     CampaignMenuResult handleName(NameEntry::Result result, game::Campaign& campaign);
     void showSave(const game::Campaign& campaign);
     void showNameHog(const game::Campaign& campaign);
