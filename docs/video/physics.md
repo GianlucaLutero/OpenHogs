@@ -15,6 +15,11 @@ executable. Times are *part + time in the part*.
   frame by frame from the browser, and no moment gives a known distance to
   measure against. Decisions 6 and 7 stay open for the refinement.
 
+**Update (block 32):** running, walking back, turning, swimming and the
+jumps were since read in the PlayStation's code and logged in the
+emulator; the values are in
+[executable-ps1.md](../formats/executable-ps1.md#movement).
+
 ## What the executable says
 
 **Movement is driven by the controls' amount, not by the animation.**

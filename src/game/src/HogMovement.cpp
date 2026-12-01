@@ -2,8 +2,11 @@
 
 #include "openhogs/game/HogMovement.h"
 
+#include "openhogs/game/Ranks.h"
+
 #include <glm/gtc/constants.hpp>
 
+#include <array>
 #include <cmath>
 #include <random>
 
@@ -12,6 +15,20 @@ namespace openhogs::game {
 namespace {
 
 using Repeat = AnimationPlayer::Repeat;
+
+// The speeds of the executables' rank table, in gtext order from GRUNT
+// (GRUNT, GUNNER, BOMBARDIER, PYROTECHNIC, COMMANDO, SAPPER, ENGINEER,
+// SABOTEUR, SCOUT, SNIPER, SPY, ORDERLY, MEDIC, SURGEON, HERO, ACE,
+// LEGEND, then the seven other classes).
+constexpr std::array<int, 24> kRankSpeeds{13, 13, 13, 13, 15, 13, 13, 13, 13, 14, 14, 13,
+                                          13, 13, 15, 15, 15, 13, 13, 14, 14, 15, 15, 13};
+constexpr std::size_t kFirstRankText = 63;  // gtext GRUNT
+
+// The executable compares health in 1/128 points: 0x500 is 10, 0xC80 25.
+bool atMost(float health, float points) { return health <= points; }
+
+// Seconds of `ticks` ticks.
+constexpr float ticks(float count) { return count / kTicksPerSecond; }
 
 // Two footsteps per walk or swim cycle: when it starts and halfway.
 void countFootsteps(const Hog& hog, const std::vector<formats::Animation>& animations, MovementEvents& events) {
@@ -37,8 +54,16 @@ bool hitsOtherHog(const std::vector<Hog>& hogs, std::size_t self, const glm::vec
         if (i == self || !hogs[i].alive) continue;  // the dead are no obstacle
         const glm::vec3& other = hogs[i].position;
         const bool sameLevel = std::abs(other.y - feet.y) < kHogHeight;
-        const float after = horizontalDistance(other, feet);
-        if (sameLevel && after < 2.0f * kHogRadius && after < horizontalDistance(other, from)) {
+        // The closest the hog comes to the other on its way, so a fast step
+        // cannot jump through it.
+        const glm::vec2 a{from.x, from.z};
+        const glm::vec2 b{feet.x, feet.z};
+        const glm::vec2 o{other.x, other.z};
+        const glm::vec2 path = b - a;
+        const float length2 = glm::dot(path, path);
+        const float along = length2 > 0.0f ? std::clamp(glm::dot(o - a, path) / length2, 0.0f, 1.0f) : 0.0f;
+        const float closest = glm::length(a + path * along - o);
+        if (sameLevel && closest < 2.0f * kHogRadius && closest < horizontalDistance(other, from) - 0.001f) {
             return true;
         }
     }
@@ -107,16 +132,42 @@ void moveInAir(std::vector<Hog>& hogs, std::size_t self, double seconds, const M
                bool keepInPlayArea, MovementEvents& events) {
     Hog& hog = hogs[self];
     const auto dt = static_cast<float>(seconds);
-    hog.motion.velocity.y -= kGravity * dt;
-    if (hog.parachute) {
-        // Under a parachute it sinks slowly and lands unhurt: the fall is
-        // measured from where it is, not from where it started.
-        hog.motion.velocity.y = std::max(hog.motion.velocity.y, -kParachuteSinkSpeed);
-        hog.motion.highestPoint = hog.position.y;
+    const bool executableJump = hog.motion.jumped && !hog.parachute;
+
+    // How far it moves this step: across, and up or down.
+    glm::vec3 across{0.0f};
+    float up = 0.0f;
+    if (executableJump) {
+        // The executable's jump moves once a tick, as the original: by the
+        // rising speed, which is then slowed to 96.5 % and by 9.7 units,
+        // and from the fourth tick forwards by a part that fades.
+        const float before = hog.motion.secondsInJump * kTicksPerSecond;
+        hog.motion.secondsInJump += dt;
+        const float after = hog.motion.secondsInJump * kTicksPerSecond;
+        const glm::vec3 way{std::cos(hog.motion.jumpYaw), 0.0f, -std::sin(hog.motion.jumpYaw)};  // as hogFacing()
+        float rise = hog.motion.velocity.y / kTicksPerSecond;
+        for (int tick = static_cast<int>(before + 1.0e-3f); tick < static_cast<int>(after + 1.0e-3f); ++tick) {
+            up += rise;
+            rise = rise * kJumpRiseKeep - kJumpGravityPerTick;
+            if (tick >= kJumpForwardDelayTicks && !hog.motion.jumpBlocked) {
+                across += way * (kJumpForwardSpeed * std::pow(kJumpForwardKeep, static_cast<float>(tick - kJumpForwardDelayTicks)));
+            }
+        }
+        hog.motion.velocity.y = rise * kTicksPerSecond;
+    } else {
+        hog.motion.velocity.y -= kGravity * dt;
+        if (hog.parachute) {
+            // Under a parachute it sinks slowly and lands unhurt: the fall is
+            // measured from where it is, not from where it started.
+            hog.motion.velocity.y = std::max(hog.motion.velocity.y, -kParachuteSinkSpeed);
+            hog.motion.highestPoint = hog.position.y;
+        }
+        across = glm::vec3(hog.motion.velocity.x, 0.0f, hog.motion.velocity.z) * dt;
+        up = hog.motion.velocity.y * dt;
     }
 
     // Horizontal part first: a wall stops the forward motion, not the fall.
-    glm::vec3 next = hog.position + glm::vec3(hog.motion.velocity.x, 0.0f, hog.motion.velocity.z) * dt;
+    glm::vec3 next = hog.position + across;
     // The player's own jump stays in the play area; a hog thrown by a blast
     // may fly anywhere (off the map, it falls to its death).
     const bool outOfBounds = keepInPlayArea && hog.motion.jumped && !insidePlayArea(map, next.x, next.z);
@@ -125,10 +176,11 @@ void moveInAir(std::vector<Hog>& hogs, std::size_t self, double seconds, const M
         next = hog.position;
         hog.motion.velocity.x = 0.0f;
         hog.motion.velocity.z = 0.0f;
+        hog.motion.jumpBlocked = true;
     }
     events.distanceMoved = glm::length(glm::vec2(next.x - hog.position.x, next.z - hog.position.z));
 
-    next.y += hog.motion.velocity.y * dt;
+    next.y += up;
     hog.motion.highestPoint = std::max(hog.motion.highestPoint, next.y);
 
     if (hog.motion.jumped && hog.animation.animation() == kJumpStartAnimation && hog.animation.finished()) {
@@ -155,7 +207,148 @@ void moveInAir(std::vector<Hog>& hogs, std::size_t self, double seconds, const M
     hog.position = next;
 }
 
+// How fast a movement cycle plays (1 = 25 frames a second) for a control
+// amount: the executable steps it by amount / 64 frames a tick for the run
+// cycle, /36 and /15 for the wounded ones, /16 walking back or swimming.
+float cycleRate(std::size_t animation, int amount) {
+    const auto units = static_cast<float>(std::abs(amount));
+    switch (animation) {
+    case kRunAnimation: return units / 64.0f;
+    case kWoundedRunAnimation: return units / 36.0f;
+    case kVeryWoundedRunAnimation: return units / 15.0f;
+    default: return units / 16.0f;  // walking back, swimming
+    }
+}
+
+// The fastest the turn may be this tick: 4 the first tick, 4 more each
+// tick up to 32 units (of 4096 a turn).
+int turnStep(float secondsTurning) {
+    // (A hair added so a whole tick of float steps counts as one.)
+    const int heldTicks = static_cast<int>(secondsTurning * kTicksPerSecond + 1.0e-3f);
+    return std::min(kMaxTurnStep, kFirstTurnStep * (heldTicks + 1));
+}
+
+void takeOff(Hog& hog, MovementEvents& events) {
+    hog.motion.state = MotionState::Airborne;
+    hog.motion.jumped = true;
+    hog.motion.jumpBlocked = false;
+    hog.motion.secondsInJump = 0.0f;
+    hog.motion.highestPoint = hog.position.y;
+    hog.motion.velocity = glm::vec3(0.0f, hog.motion.jumpSpeed * kTicksPerSecond, 0.0f);
+    hog.animation.play(kJumpMiddleAnimation, Repeat::Loop);
+    events.tookOff = true;
+}
+
+// Pressing jump on the ground (FUN_800a5a90, FUN_800a5c54): running, the
+// hog takes off at once; standing or walking back it crouches first.
+void startJump(Hog& hog, int amount, MovementEvents& events) {
+    hog.motion.secondsSinceJumpPress = 0.0f;
+    const float health = hog.health;
+    const int recovery = atMost(health, 10.0f) ? kJumpRecoveryTicks + 10
+                                               : (atMost(health, 25.0f) ? kJumpRecoveryTicks + 5 : kJumpRecoveryTicks);
+    hog.motion.jumpRecoverySeconds = ticks(static_cast<float>(recovery));
+    hog.motion.jumpSpeed = static_cast<float>(std::abs(amount / 2)) + kJumpBaseSpeed;
+    hog.motion.jumpYaw = hog.yawRadians + (amount < 0 ? glm::pi<float>() : 0.0f);
+    if (amount > 0) {
+        takeOff(hog, events);
+    } else {
+        hog.motion.state = MotionState::JumpStart;
+        hog.animation.play(kJumpStartAnimation, Repeat::Once, true);
+    }
+}
+
+// One step of a hog on the ground: turning, walking, swimming, jumping.
+void groundStep(std::vector<Hog>& hogs, std::size_t hogIndex, const MovementInput& input, int turn, int direction,
+                bool wantsJump, bool inWater, float dt, const MapCollision& map,
+                const std::vector<formats::Animation>& animations, MovementEvents& events) {
+    Hog& hog = hogs[hogIndex];
+
+    // Turning is always allowed, faster the longer the key is held.
+    int step = 0;
+    if (turn != 0) {
+        if (turn != hog.motion.turnDirection) hog.motion.secondsTurning = 0.0f;
+        step = turnStep(hog.motion.secondsTurning);
+        hog.motion.secondsTurning += dt;
+        hog.yawRadians += static_cast<float>(turn * step) * kTicksPerSecond * dt * glm::two_pi<float>() / kTurnUnitsPerTurn;
+        hog.yawRadians = std::remainder(hog.yawRadians, glm::two_pi<float>());
+    } else {
+        hog.motion.secondsTurning = 0.0f;
+    }
+    hog.motion.turnDirection = turn;
+
+    int amount = direction > 0 ? forwardAmount(hog) : (direction < 0 ? backwardAmount(hog) : 0);
+    if (inWater) amount = std::clamp(amount, -kSwimLimit, kSwimLimit);
+
+    // No jump out of water, nor off a wall tile (the executable: "Can't
+    // jump from this tile type"), nor too soon after the last.
+    const bool onWall = map.terrain().tileAt(hog.position.x, hog.position.z).isWall;
+    const bool rested = hog.motion.secondsSinceJumpPress >= hog.motion.jumpRecoverySeconds;
+    if (wantsJump && !inWater && !onWall && rested) {
+        startJump(hog, amount, events);
+        return;
+    }
+
+    if (amount != 0) {
+        const float speed = static_cast<float>(amount) * kTicksPerSecond;
+        const glm::vec3 stepVector = hogFacing(hog) * (speed * dt);
+        const glm::vec3 before = hog.position;
+        hog.position = walk(hogs, hogIndex, before, stepVector, map, input.keepInPlayArea);
+        events.distanceMoved = glm::length(glm::vec2(hog.position.x - before.x, hog.position.z - before.z));
+
+        const bool blocked = events.distanceMoved < 0.01f;
+        if (blocked && !inWater) {
+            // Against a wall: stand instead of running on the spot.
+            hog.motion.state = MotionState::Standing;
+        } else {
+            hog.motion.state = inWater ? MotionState::Swimming
+                                       : (amount > 0 ? MotionState::Running : MotionState::WalkingBack);
+            const std::size_t animation =
+                inWater ? kSwimAnimation : (amount > 0 ? runAnimationFor(hog.health) : kWalkBackAnimation);
+            hog.animation.play(animation, Repeat::Loop);
+            hog.animation.setRate(cycleRate(animation, amount));
+            countFootsteps(hog, animations, events);
+        }
+
+        // Walked off an edge: fall, keeping the walking speed.
+        const float ground = map.groundHeight(hog.position.x, hog.position.z, hog.position.y);
+        if (ground < hog.position.y - kMaxStepHeight) {
+            const glm::vec3 moved = hog.position - before;
+            startFall(hog, dt > 0.0f ? glm::vec3(moved.x, 0.0f, moved.z) / dt : glm::vec3(0.0f));
+        }
+    } else if (inWater) {
+        hog.motion.state = MotionState::Swimming;
+        hog.animation.play(kSwimAnimation, Repeat::Loop);
+    } else if (turn != 0) {
+        hog.motion.state = MotionState::Turning;
+        hog.animation.play(kTurnAnimation, Repeat::Loop);
+        // Turning right steps the cycle forwards, left backwards.
+        hog.animation.setRate(static_cast<float>(-turn * step) / kMaxTurnStep);
+    } else {
+        hog.motion.state = MotionState::Standing;
+    }
+}
+
 } // namespace
+
+int hogSpeed(const Hog& hog) {
+    std::size_t index = 0;
+    if (hog.rank) {
+        index = rankSpec(*hog.rank).textEntry - kFirstRankText;
+    } else if (hog.mapRank >= 0) {
+        index = static_cast<std::size_t>(hog.mapRank);
+    }
+    return index < kRankSpeeds.size() ? kRankSpeeds[index] : kRankSpeeds[0];
+}
+
+int forwardAmount(const Hog& hog) {
+    // FUN_800a5528: the control times the speed / 16, then slowed by wounds.
+    const int amount = kForwardControl * hogSpeed(hog) / 16;
+    if (atMost(hog.health, 10.0f)) return amount / 3;
+    if (atMost(hog.health, 25.0f)) return amount * 2 / 3;
+    return amount;
+}
+
+int backwardAmount(const Hog& hog) { return kBackwardControl * hogSpeed(hog) / 16; }
 
 std::size_t randomDyingAnimation() {
     static std::minstd_rand generator(20261119);
@@ -204,70 +397,27 @@ MovementEvents moveHog(std::vector<Hog>& hogs, std::size_t hogIndex, const Movem
     const bool wasInWater = isInWater(hog, map);
 
     hog.animation.update(seconds, animations);
+    hog.motion.secondsSinceJumpPress += dt;
 
     if (hog.motion.state == MotionState::Dead) {
         // Lies still once its dying animation has played.
     } else if (hog.motion.state == MotionState::Airborne) {
         moveInAir(hogs, hogIndex, seconds, map, input.keepInPlayArea, events);
-    } else if (hog.motion.state == MotionState::Landing) {
-        if (hog.animation.finished()) {
-            hog.motion.state = MotionState::Standing;
-        }
+    } else if (hog.motion.state == MotionState::JumpStart) {
+        // Crouching: it takes off once animation 8 is over.
+        if (hog.animation.finished()) takeOff(hog, events);
     } else {
-        // On the ground: turning is always allowed.
+        const bool landing = hog.motion.state == MotionState::Landing;
         const int turn = (input.turnLeft ? 1 : 0) - (input.turnRight ? 1 : 0);
-        hog.yawRadians += static_cast<float>(turn) * glm::radians(kTurnDegreesPerSecond) * dt;
-        hog.yawRadians = std::remainder(hog.yawRadians, glm::two_pi<float>());
-
         const bool inWater = wasInWater;
         const int direction = canMove ? (input.forward ? 1 : 0) - (input.backward ? 1 : 0) : 0;
+        const bool wantsJump = canMove && input.jump;
 
-        // No jump out of water, nor off a wall tile (the executable: "Can't
-        // jump from this tile type").
-        const bool onWall = map.terrain().tileAt(hog.position.x, hog.position.z).isWall;
-        if (canMove && input.jump && !inWater && !onWall) {
-            hog.motion.state = MotionState::Airborne;
-            hog.motion.jumped = true;
-            hog.motion.highestPoint = hog.position.y;
-            const float forward = input.forward ? kJumpForwardSpeed : 0.0f;
-            hog.motion.velocity = hogFacing(hog) * forward + glm::vec3(0.0f, kJumpUpSpeed, 0.0f);
-            hog.animation.play(kJumpStartAnimation, Repeat::Once);
-            events.tookOff = true;
-        } else if (direction != 0) {
-            float speed = direction > 0 ? kRunSpeed : kWalkBackSpeed;
-            if (inWater) speed *= kSwimSpeedFactor;
-            const glm::vec3 step = hogFacing(hog) * (speed * dt * static_cast<float>(direction));
-            const glm::vec3 before = hog.position;
-            hog.position = walk(hogs, hogIndex, before, step, map, input.keepInPlayArea);
-            events.distanceMoved = glm::length(glm::vec2(hog.position.x - before.x, hog.position.z - before.z));
-
-            const bool blocked = events.distanceMoved < 0.01f;
-            if (blocked && !inWater) {
-                // Against a wall: stand instead of running on the spot.
-                hog.motion.state = MotionState::Standing;
-            } else {
-                hog.motion.state = inWater ? MotionState::Swimming
-                                           : (direction > 0 ? MotionState::Running : MotionState::WalkingBack);
-                const std::size_t animation =
-                    inWater ? kSwimAnimation : (direction > 0 ? runAnimationFor(hog.health) : kWalkBackAnimation);
-                hog.animation.play(animation, Repeat::Loop);
-                countFootsteps(hog, animations, events);
-            }
-
-            // Walked off an edge: fall, keeping the walking speed.
-            const float ground = map.groundHeight(hog.position.x, hog.position.z, hog.position.y);
-            if (ground < hog.position.y - kMaxStepHeight) {
-                const glm::vec3 moved = hog.position - before;
-                startFall(hog, dt > 0.0f ? glm::vec3(moved.x, 0.0f, moved.z) / dt : glm::vec3(0.0f));
-            }
-        } else if (inWater) {
-            hog.motion.state = MotionState::Swimming;
-            hog.animation.play(kSwimAnimation, Repeat::Loop);
-        } else if (turn != 0) {
-            hog.motion.state = MotionState::Turning;
-            hog.animation.play(kTurnAnimation, Repeat::Loop);
+        if (landing && turn == 0 && direction == 0 && !wantsJump) {
+            // The landing animation plays out unless the player moves on.
+            if (hog.animation.finished()) hog.motion.state = MotionState::Standing;
         } else {
-            hog.motion.state = MotionState::Standing;
+            groundStep(hogs, hogIndex, input, turn, direction, wantsJump, inWater, dt, map, animations, events);
         }
     }
 
