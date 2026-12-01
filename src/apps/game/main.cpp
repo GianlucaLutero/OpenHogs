@@ -18,6 +18,7 @@
 //   --no-sound           play without sound
 //   --no-intro           skip the start-up videos
 //   --video <file>       with --screenshot: show this video at --seconds
+//   --title              with --screenshot: show the title screen at --seconds
 //   --seconds <s>        with --screenshot: let the match (or the menu) run this long first
 //   --auto-walk          with --screenshot: the active hog runs forward meanwhile
 //   --sight              with --screenshot: look through the rifle sight
@@ -94,6 +95,7 @@ struct Options {
     bool pause = false;
     bool intro = true;
     std::optional<std::string> video;  // with --screenshot: a video to show
+    bool title = false;                // with --screenshot: the title screen
     std::string computer;  // "", "others" or "all"
     std::vector<ui::MenuInput> menuKeys;
     bool debug = false;
@@ -116,6 +118,7 @@ void printUsage() {
                  "  --no-sound           play without sound\n"
                  "  --no-intro           skip the start-up videos\n"
                  "  --video <file>       with --screenshot: show this video (e.g. Language/Streams/sheff.bik)\n"
+                 "  --title              with --screenshot: show the title screen\n"
                  "  --seconds <s>        with --screenshot: let the match (or the menu) run this long first\n"
                  "  --auto-walk          with --screenshot: the active hog runs forward meanwhile\n"
                  "  --sight              with --screenshot: look through the rifle sight (with a gun)\n"
@@ -226,6 +229,10 @@ std::optional<Options> parseArguments(const std::vector<std::string>& args) {
             }
             if (arg == "--pause") {
                 options.pause = true;
+                continue;
+            }
+            if (arg == "--title") {
+                options.title = true;
                 continue;
             }
             if (arg == "--no-intro") {
@@ -401,6 +408,8 @@ int runGame(Options options) {
     if (options.video) {
         app.playCutscenes({*options.video});
         app.advanceCutscenes(options.seconds);
+    } else if (options.title) {
+        app.showTitle(options.seconds);
     } else if (auto* game = app.game()) {
         game->simulate(options.seconds);
         pressKeys(*game, options.debugKeys);

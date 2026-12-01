@@ -268,6 +268,10 @@ void Campaign::startHardMode() {
     shareOutTerritories(0);  // the enemies hold the map again
 }
 
+void Campaign::skipBootCamp() {
+    if (nextMission_ == kBootCampMission) nextMission_ = 1;
+}
+
 std::string Campaign::save() const {
     std::ostringstream out;
     out << "; OpenHogs campaign\n[" << kSection << "]\n";

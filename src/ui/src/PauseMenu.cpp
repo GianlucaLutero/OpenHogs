@@ -30,12 +30,23 @@ MenuItem speechItem(const UiStrings& strings) {
     return item;
 }
 
+std::vector<MenuItem> pauseItems(const UiStrings& strings, bool campaign, bool vibration) {
+    std::vector<MenuItem> items{action(PauseMenu::kContinue, strings.continueGame),
+                                slider(PauseMenu::kMasterVolume, strings.masterVolume),
+                                slider(PauseMenu::kSfxVolume, strings.sfxVolume), speechItem(strings)};
+    if (vibration) {
+        MenuItem item = action(PauseMenu::kVibration, strings.vibrationOn);
+        item.enabled = false;
+        items.push_back(item);
+    }
+    items.push_back(action(PauseMenu::kAbort, campaign ? strings.abortMission : strings.abortSkirmish));
+    return items;
+}
+
 } // namespace
 
-PauseMenu::PauseMenu(const UiStrings& strings, bool campaign)
-    : main_(strings.paused, {action(kContinue, strings.continueGame), slider(kMasterVolume, strings.masterVolume),
-                             slider(kSfxVolume, strings.sfxVolume), speechItem(strings),
-                             action(kAbort, campaign ? strings.abortMission : strings.abortSkirmish)}),
+PauseMenu::PauseMenu(const UiStrings& strings, bool campaign, bool vibration)
+    : main_(strings.paused, pauseItems(strings, campaign, vibration)),
       confirm_(strings.areYouSure, {action(kYes, strings.pauseYes), action(kNo, strings.pauseNo)}) {
     reset(VolumeLevels{});
 }

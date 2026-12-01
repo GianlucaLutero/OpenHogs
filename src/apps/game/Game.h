@@ -289,6 +289,7 @@ private:
     std::unique_ptr<render::CharacterRenderer> hogRenderer_;
     std::unique_ptr<render::EffectsRenderer> effects_;
     game::ScreenWeather weather_{game::Weather::None};  // PlayStation snow and rain
+    bool teamStrengthBox_ = true;                      // VersionRules::teamStrengthBox
     std::unique_ptr<render::CharacterTextureSet> weaponTextures_;
     std::vector<glm::uvec2> weaponTextureSizes_;
     std::map<std::string, std::optional<formats::Model>, std::less<>> weaponModels_;  // empty: missing

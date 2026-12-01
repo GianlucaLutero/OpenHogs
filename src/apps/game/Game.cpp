@@ -158,7 +158,7 @@ Game::Game(const core::VirtualFileSystem& vfs, const GameOptions& options, Inter
            SoundPlayer& sounds, const Gamepads& gamepads)
     : mapName_(options.mapName), library_(vfs),
       world_(game::loadWorld(vfs, options.mapName, turnRules(options), options.prepareHogs)),
-      pauseMenu_(userInterface.strings(), options.campaign), hud_(vfs),
+      pauseMenu_(userInterface.strings(), options.campaign, options.versionRules.pauseVibration), hud_(vfs),
       computerTeams_(options.computerTeams.begin(), options.computerTeams.end()), computer_(computerSettings(options.versionRules)),
       keyboard_(options.keyBindings), interface_(userInterface), sounds_(sounds), gamepads_(gamepads),
       audio_(sounds, world_, [this](int team) { return isComputerTeam(team); }, options.versionRules.turnTuneLoops) {
@@ -187,6 +187,7 @@ Game::Game(const core::VirtualFileSystem& vfs, const GameOptions& options, Inter
         }
         if (options.versionRules.screenWeather) weather_ = game::ScreenWeather(game::weatherOf(sky));
     }
+    teamStrengthBox_ = options.versionRules.teamStrengthBox;
     if (options.versionRules.playStationWater && scene.water && !scene.water->poison) {
         mapRenderer_->setPlainWater(scene::kPlayStationWaterColour);
     }
@@ -1081,7 +1082,8 @@ void Game::showTeamStrength() {
     // At the start of the match and of every round after, the big tube
     // shows how strong each team still is (FUN_0045ec50, not in the Boot
     // Camp).
-    if (world_.training() || !world_.turns()) return;
+    // The PlayStation has no such tube (game/GameVersion.h).
+    if (world_.training() || !world_.turns() || !teamStrengthBox_) return;
     const int round = world_.turns()->round();
     if (round == teamStrengthRound_) return;
     teamStrengthRound_ = round;

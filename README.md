@@ -96,7 +96,8 @@ animations.
 | phase 7: `debug-environment` | ✅ done | The debug environment (`openhogs --debug`, [docs/debug-environment.md](docs/debug-environment.md)): every map in one list with quick choices (free match or its campaign mission, who the computer plays, PC/PS1 rules, hogs per team); in the match a free camera, overlays (collision boxes, object numbers, the object or tile at the middle of the screen, crates and objectives, hogs' state), pause, slow motion and single steps, cheats (infinite health and ammo, all weapons, health, teleport, crates, win or lose now, the computer taking over a team), an animation player for the 93 animations, and defect notes written in the game with F9 (category, severity, text, screenshot and the game's context) in `debug/notes/`, with an in-game list and a report (`--debug-report`) |
 | phase 7: `map-audit` | ✅ done | How the maps are built, checked against the PC renderer (`_d3d.dll`): terrain tiles turned the way the original turns them (the jagged borders between textures are gone), water as the original draws it (water colours in the textures' palettes, open water left as holes over one flat, see-through water surface at the map's lowest height), map models with their X and Z axes swapped (bridge ramps join their bridges, windmill sails sit on their walls, models no longer mirrored); `openhogs-mapaudit` reports every map's floating, sunk, missing and tilted objects, broken models and terrain, with a gallery of fixed views |
 | phase 7: `ps1-reference` | ✅ done | The PlayStation version as a reference ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)): its packed code unpacked for Ghidra, 119 functions paired with the PC's, the data tables compared (same damage, radii, missions and turn times; shorter fuses; other skies on five levels; shared weapon models), both clocks in hundredths of a second, and a probe that drives PCSX-Redux from text files (pad, RAM dumps, screenshots, save states, memory logs); `tools/ps1` |
-| phase 7: `ps1-graphics` | 🔍 in review | Matches drawn as the PlayStation draws them, with the PlayStation rules: no distance fog (its code never sets the far colour), its snow and rain over the screen (128 particles with the speeds read from the running game; the PC draws none), its skies on the five toy and space levels, its deep blue water; the level table's lights turned out to be read by neither version ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)) |
+| phase 7: `ps1-graphics` | ✅ done | Matches drawn as the PlayStation draws them, with the PlayStation rules: no distance fog (its code never sets the far colour), its snow and rain over the screen (128 particles with the speeds read from the running game; the PC draws none), its skies on the five toy and space levels, its deep blue water; the level table's lights turned out to be read by neither version ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)) |
+| phase 7: `ps1-hud-screens` | 🔍 in review | The PlayStation's HUD compared in the emulator: the same instruments as the PC, but no team strength tube at the start of a round and a greyed VIBRATION line in the pause menu, both followed with the PlayStation rules; its weapon menu, pause camera and pad layout recorded ([docs/formats/executable-ps1.md](docs/formats/executable-ps1.md)). The front end: the original title screen after the start-up films (the PC's pictures, `FUN_0045cfd0`) and PLAY TRAINING MISSION? before the Boot Camp, whose NO goes straight to mission 1, as both versions do; the PlayStation's other front-end differences recorded and the PC's menus kept (decisions 195–197) |
 
 ## Requirements
 
@@ -221,7 +222,8 @@ the campaign starts the PlayStation's hard mode: the campaign again from
 mission 1 with the same squad and every enemy one rank higher. The match
 is drawn as on the PlayStation too: no distance fog, snow or rain falling
 over the screen on cold and stormy maps, the PlayStation's skies and its
-deep blue water. With `Version = pc` the computer's hogs never walk and
+deep blue water, and without the PC's team strength tube; its pause menu has
+the PlayStation's (greyed) VIBRATION line. With `Version = pc` the computer's hogs never walk and
 the match has the PC's fog, skies and water, as in the PC release.
 
 ## Usage
@@ -231,8 +233,10 @@ the match has the PC's fog, skies and water, as in the PC release.
 `openhogs` is the game itself. Like the original it first plays the
 start-up films (the Infogrames and Sheffield House logos, then the
 introduction); any key, button or click skips them, and `--no-intro`
-leaves them out. In the campaign, the films between the islands play
-after the mission that conquers one. Then the **main menu**:
+leaves them out. Then comes the original's **title screen**, the helmet
+with "press any key" rippling under it, until a key, button or click. In
+the campaign, the films between the islands play after the mission that
+conquers one. Then the **main menu**:
 
 - **ONE PLAYER** → **NEW GAME** → **SELECT TEAM**: start the campaign for
   one of the six nations and name your team (see below); **LOAD GAME**
@@ -328,7 +332,7 @@ build\bin\Release\openhogs.exe --map ESTU
 | `--debug` | the debug environment: a list of every map instead of the menus and the debug tools in the match; with `--map` or `--mission <n>` straight to a map or campaign mission; `--debug-report` gathers the notes (see *Testing every map* below) |
 | `--no-sound` | play without sound |
 | `--rules pc` / `--rules ps1` | the PC's or the PlayStation's rules for this run (instead of `[Game] Version`) |
-| `--screenshot <file>` | save the match (or, without `--map`, the menu) as an image and exit; `--seconds <s>` lets it run for a while first, `--auto-walk` makes the active hog run meanwhile, `--weapon <n>` and `--fire-at <s>` make it pick its n-th weapon and fire, `--pause` shows the pause menu, `--menu-keys down,enter` presses menu keys first, `--debug-keys F3,F1` presses keys in a debug match first |
+| `--screenshot <file>` | save the match (or, without `--map`, the menu) as an image and exit; `--seconds <s>` lets it run for a while first, `--auto-walk` makes the active hog run meanwhile, `--weapon <n>` and `--fire-at <s>` make it pick its n-th weapon and fire, `--pause` shows the pause menu, `--title` the title screen, `--menu-keys down,enter` presses menu keys first, `--debug-keys F3,F1` presses keys in a debug match first |
 | `--game <folder>` / `--config <file>` / `--size <W>x<H>` | as for the other programs |
 
 The keys below are the defaults; OPTIONS → CONTROLS changes them.

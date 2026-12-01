@@ -443,5 +443,20 @@ the executable's scene projects with a focal length of 480 pixels at
 640 × 480, so the medals at depth 7000 land under their labels (x 1950 →
 453, y 700 → 192, −500 → 274, −1700 → 357).
 
+## The title screen
+
+`FUN_0045cfd0` runs when the front end is entered the first time (or
+when flag +4 of `DAT_00520668` asks for it), after the start-up films.
+It loads `Language/Tims/Title/title.bmp` (640 × 480) and three small
+pictures, `PRESS.bmp`, `ANY.bmp` and `KEY.bmp`, drawn opaque on the
+helmet's white. ANY is at (323, 443) — (513, 443) when the language byte
+at +0x20C is `G` — PRESS ends 10 pixels left of it and KEY starts 10
+pixels right of it (the widths come from the surfaces). It plays front-end
+sound 23 (COINFLIP) at 100 once, then loops: each word *i* (0–2) is drawn
+at y = 443 − trunc(−5 sin(2π (1024 *i* + 5 *t*) / 4096)), *t* the
+milliseconds since the title appeared (the sine table at `DAT_0051c4f8`
++ 0x8000), until a key (`FUN_00480870`), the quit flag or
+`DAT_00520840`. OpenHogs: `ui::titleWordPlaces`.
+
 Still to read: the keys `pckey*`, the other screens' leaving animations
 (`FUN_00425440` for types 2, 5, 6, 12...).

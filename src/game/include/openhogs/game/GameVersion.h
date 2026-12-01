@@ -16,7 +16,9 @@
 //     PlayStation has no distance fog (its code never sets the GTE's far
 //     colour), draws falling snow and rain over the screen (the PC's
 //     weather routine is empty), and has no toy or space sky, so five
-//     levels take another sky there; its water is a deeper blue.
+//     levels take another sky there; its water is a deeper blue;
+//   - the HUD (block 31): the PlayStation shows no team strength tube at
+//     the start of a round and has a VIBRATION line in its pause menu.
 //
 // The PlayStation rules are the default, as the owner chose (decision 136).
 // Settings: [Game] Version = pc or ps1 (config/openhogs.ini).
@@ -38,6 +40,8 @@ struct VersionRules {
     bool screenWeather = false;     // snow and rain drawn over the screen
     bool playStationSkies = false;  // LevelInfo::playStationSky instead of sky
     bool playStationWater = false;  // scene::kPlayStationWaterColour
+    bool teamStrengthBox = true;    // the big tube with the teams' strength at each round
+    bool pauseVibration = false;    // the pause menu's (greyed) VIBRATION line
 };
 
 VersionRules versionRules(GameVersion version);

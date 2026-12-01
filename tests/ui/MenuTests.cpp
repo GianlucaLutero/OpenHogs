@@ -423,3 +423,18 @@ TEST_CASE("FIELD CONDITIONS is shown over the level list and the team holders fo
     REQUIRE(frontEnd.menuUnder() != nullptr);
     CHECK(frontEnd.menuUnder()->title() == UiStrings{}.selectLevel);
 }
+
+TEST_CASE("The PlayStation's pause menu shows a greyed VIBRATION line that is skipped", "[ui][menu]") {
+    // Under the PlayStation rules the pause menu has VIBRATION ON between
+    // the voices and ABORT, greyed out: moving down from the voices must
+    // land on ABORT, never on the line nobody can change.
+    PauseMenu pause{UiStrings{}, true, true};
+    REQUIRE(pause.menu().items().size() == 6);
+    CHECK(pause.menu().items()[4].label == "VIBRATION ON");
+    CHECK_FALSE(pause.menu().items()[4].enabled);
+    for (int i = 0; i < 3; ++i) pause.handle(MenuInput::Down);  // to SPEECH
+    pause.handle(MenuInput::Down);
+    CHECK(pause.menu().selectedItem().id == PauseMenu::kAbort);
+    // The PC's menu keeps its five lines.
+    CHECK(PauseMenu(UiStrings{}, true).menu().items().size() == 5);
+}

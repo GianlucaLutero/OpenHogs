@@ -5,6 +5,17 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **The PlayStation's HUD** (with the PlayStation rules): no team strength
+  tube at the start of a round, and the pause menu's greyed VIBRATION
+  line, as in the emulator.
+
+- **The title screen** after the start-up films, as the original: the
+  helmet with "press any key" rippling under it and the coin's sound
+  (`--title` pictures it with `--screenshot`).
+
+- **PLAY TRAINING MISSION?** before the Boot Camp, as both versions ask:
+  YES plays it, NO goes straight on to mission 1.
+
 - **Matches drawn as the PlayStation draws them** (with the PlayStation
   rules, `[Game] Version = ps1`): no distance fog, snow and rain falling
   over the screen with the PlayStation's speeds, the PlayStation's skies

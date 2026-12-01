@@ -30,6 +30,7 @@
 #   SteamPuffs    - the steam the menu machines blow out
 #   CampaignMenu  - the campaign pages: squad, promotions, mission results
 #   CampaignMap   - the campaign map before a mission: territories, the island, flags
+#   TitleScreen   - the original title screen: where "press any key" bobs
 
 add_library(openhogs_ui STATIC
     src/BattleResultsPage.cpp
@@ -56,6 +57,7 @@ add_library(openhogs_ui STATIC
     src/OriginalSaveBoard.cpp
     src/NameEntry.cpp
     src/SteamPuffs.cpp
+    src/TitleScreen.cpp
     src/OriginalMenu.cpp
     src/MessageBanner.cpp
     src/PauseMenu.cpp

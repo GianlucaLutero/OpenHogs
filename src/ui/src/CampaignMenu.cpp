@@ -25,6 +25,8 @@ constexpr int kRetry = 105;
 constexpr int kEditSquad = 106;
 constexpr int kSaveTeam = 107;
 constexpr int kRename = 108;
+constexpr int kYes = 109;
+constexpr int kNo = 110;
 
 MenuItem action(int id, std::string label, bool enabled = true, std::string detail = {}) {
     MenuItem item;
@@ -284,6 +286,7 @@ CampaignMenuResult CampaignMenu::handle(MenuInput input, game::Campaign& campaig
     case CampaignScreen::Swap: return handleSwap(response, campaign);
     case CampaignScreen::Results: return handleResults(response, campaign);
     case CampaignScreen::Save: return handleSave(response, campaign);
+    case CampaignScreen::Training: return handleTraining(response, campaign);
     case CampaignScreen::Load:
     case CampaignScreen::NameTeam:
     case CampaignScreen::NameHog: break;  // handled above
@@ -327,12 +330,38 @@ CampaignMenuResult CampaignMenu::handleSquad(const MenuResponse& response, game:
         result.request = Request::Leave;
         result.sound = MenuSound::Back;
     } else if (response.type == Type::Activated && response.itemId == kStartMission) {
-        result.request = Request::StartMission;
+        if (campaign.nextMission() == game::kBootCampMission) {
+            // Both versions ask first; YES is under the cursor (as seen on
+            // the PlayStation).
+            screen_ = CampaignScreen::Training;
+            lines_.clear();
+            menu_ = Menu(strings_.playTraining, {action(kYes, strings_.yes), action(kNo, strings_.no)});
+            menu_.select(kYes);
+        } else {
+            result.request = Request::StartMission;
+        }
     } else if (response.type == Type::Activated && response.itemId == kSaveTeam) {
         showSave(campaign);
     } else if (response.type == Type::Activated) {
         hog_ = static_cast<std::size_t>(response.itemId);
         showHog(campaign);
+    }
+    return result;
+}
+
+CampaignMenuResult CampaignMenu::handleTraining(const MenuResponse& response, game::Campaign& campaign) {
+    CampaignMenuResult result;
+    result.sound = soundFor(response);
+    if (response.type == Type::Back) {
+        showSquad(campaign);
+        menu_.select(kStartMission);
+        result.sound = MenuSound::Back;
+    } else if (response.type == Type::Activated) {
+        // YES plays the Boot Camp; NO goes straight on to mission 1, its
+        // campaign map and briefing (as on the PlayStation).
+        if (response.itemId == kNo) campaign.skipBootCamp();
+        showSquad(campaign);
+        result.request = Request::StartMission;
     }
     return result;
 }

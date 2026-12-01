@@ -85,6 +85,7 @@ add_executable(openhogs_tests
     ui/TextBoxTests.cpp
     ui/CampaignMenuTests.cpp
     ui/NameEntryTests.cpp
+    ui/TitleScreenTests.cpp
     debug/DefectNoteTests.cpp
     debug/DebugToolsTests.cpp
     mapaudit/MapAuditTests.cpp
