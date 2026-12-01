@@ -161,4 +161,15 @@ bool isNightSky(SkyType sky) {
     return sky == SkyType::Night1 || sky == SkyType::Night2 || sky == SkyType::Night3 || sky == SkyType::Sunset;
 }
 
+bool isColdSky(SkyType sky) {
+    switch (sky) {
+    case SkyType::Cold:
+    case SkyType::Night1:
+    case SkyType::Night2:
+    case SkyType::Night3:
+    case SkyType::Ominous: return true;
+    default: return false;
+    }
+}
+
 } // namespace openhogs::game

@@ -559,6 +559,10 @@ void World::updateObjectives(std::vector<GameEvent>& events) {
     }
 }
 
+void World::setColdClimate(bool cold) {
+    for (auto& hog : hogs_) hog.idle.setColdClimate(cold);
+}
+
 void World::setTraining(bool training) {
     training_ = training;
     if (!training) return;

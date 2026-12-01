@@ -5,6 +5,15 @@ the `project()` call in `CMakeLists.txt`.
 
 ## Unreleased — refinement
 
+- **Idle animations as in the original**: waiting hogs pant when tired or
+  badly hurt, sneeze or look gormless under gas, officers strike the Lord
+  Flash-Heart pose, hogs shiver on cold and night levels and fan
+  themselves elsewhere, and now and then think.
+
+- **The PlayStation's camera** (with the PlayStation rules): farther
+  back and higher, looking down at the hog as in the emulator, and
+  trailing it when it runs.
+
 - **Hogs move as in the original** (both rule sets, as the PC's code is
   the PlayStation's): running 1,300 units a second for a grunt (faster
   for officers and snipers, slower when hurt), walking back at 650,

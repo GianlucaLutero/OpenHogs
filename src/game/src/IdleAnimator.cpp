@@ -9,14 +9,9 @@ namespace openhogs::game {
 
 namespace {
 
-// Short animations that start and end in the standing stance (measured on
-// the game data: their first and last frames are a few units away from the
-// standing cycle's): standing cycle 2, looking around, three "brush off".
-constexpr std::array<std::size_t, 5> kFidgets{28, 31, 34, 35, 36};
-
-// Chance, in percent, of a fidget each time the standing cycle ends (the
-// cycle lasts 1.44 s, so about one fidget every 7 seconds).
-constexpr unsigned kFidgetChancePercent = 20;
+constexpr std::array<std::size_t, 10> kIdleAnimations{
+    kStandingAnimation, kStandingAroundAnimation, kVeryWoundedAnimation, kFlashHeartAnimation, kLookAroundAnimation,
+    kGormlessAnimation, kSneezeAnimation, kThinkingAnimation, kIdleColdAnimation, kIdleHotAnimation};
 
 // Length of the standing cycle in the original data.
 constexpr unsigned kStandingFrames = 36;
@@ -30,12 +25,30 @@ void IdleAnimator::start(AnimationPlayer& player) {
     player.setFrame(static_cast<float>(random_() % kStandingFrames));
 }
 
-bool IdleAnimator::isIdleAnimation(std::size_t animation) const {
-    return animation == kStandingAnimation ||
-           std::find(kFidgets.begin(), kFidgets.end(), animation) != kFidgets.end();
+bool IdleAnimator::isIdleAnimation(std::size_t animation) {
+    return std::find(kIdleAnimations.begin(), kIdleAnimations.end(), animation) != kIdleAnimations.end();
 }
 
-void IdleAnimator::update(AnimationPlayer& player, const std::vector<formats::Animation>& animations) {
+std::size_t IdleAnimator::choose(const IdleState& state) {
+    // mt19937 gives the same numbers on every platform; the "% n" keeps it
+    // that way (the standard distributions are not portable).
+    if (state.weaponInHand) return kStandingAnimation;
+    if (state.underEffect) return random_() % 16 < 3 ? kSneezeAnimation : kGormlessAnimation;
+    if (state.health <= 10.0f || state.fatigueTicks > kTiredTicks) return kVeryWoundedAnimation;
+    switch (random_() % 45) {
+    case 0:
+    case 1:
+    case 2:
+        if (state.officer) return kFlashHeartAnimation;
+        return random_() % 2 != 0 ? kLookAroundAnimation : kStandingAroundAnimation;
+    case 10: return cold_ ? kIdleColdAnimation : kIdleHotAnimation;
+    case 15: return kThinkingAnimation;
+    default: return kStandingAnimation;
+    }
+}
+
+void IdleAnimator::update(AnimationPlayer& player, const std::vector<formats::Animation>& animations,
+                          const IdleState& state) {
     if (!isIdleAnimation(player.animation())) {
         player.play(kStandingAnimation, AnimationPlayer::Repeat::Loop);
         return;
@@ -43,18 +56,12 @@ void IdleAnimator::update(AnimationPlayer& player, const std::vector<formats::An
     if (!player.completedCycle()) {
         return;
     }
-    if (player.animation() != kStandingAnimation) {
-        player.play(kStandingAnimation, AnimationPlayer::Repeat::Loop);  // a fidget ended
-        return;
-    }
-    // mt19937 gives the same numbers on every platform; the "% n" keeps it
-    // that way (the standard distributions are not portable).
-    if (random_() % 100 >= kFidgetChancePercent) {
-        return;
-    }
-    const std::size_t fidget = kFidgets[random_() % kFidgets.size()];
-    if (fidget < animations.size()) {
-        player.play(fidget, AnimationPlayer::Repeat::Once);
+    std::size_t next = choose(state);
+    if (next >= animations.size()) next = kStandingAnimation;  // a replaced mcap with fewer animations
+    if (next == kStandingAnimation) {
+        player.play(kStandingAnimation, AnimationPlayer::Repeat::Loop);
+    } else {
+        player.play(next, AnimationPlayer::Repeat::Once, true);
     }
 }
 

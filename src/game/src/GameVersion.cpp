@@ -18,6 +18,7 @@ VersionRules versionRules(GameVersion version) {
         rules.screenWeather = true;
         rules.playStationSkies = true;
         rules.playStationWater = true;
+        rules.playStationCamera = true;
         rules.teamStrengthBox = false;
         rules.pauseVibration = true;
     }

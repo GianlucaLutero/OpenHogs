@@ -74,6 +74,9 @@ struct Hog {
     HogMotion motion;               // walking, jumping, swimming...
     std::optional<HeldAnimation> held;  // overrides the idle behaviour when set
 
+    // Ticks of running not yet rested off (IdleAnimator: a tired hog pants).
+    float fatigueTicks = 0.0f;
+
     float waterDamageOwed = 0.0f;   // swimming damage not yet charged (it is charged in whole points)
     float secondsSwumInItsTurn = 0.0f;  // swimming under the player's control, this turn
     // A dead hog blows up once, when its dying (or sinking) animation is

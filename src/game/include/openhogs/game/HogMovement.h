@@ -109,6 +109,10 @@ inline constexpr int kJumpRecoveryTicks = 15;
 // 0x4D02E0, PlayStation 0x800F37B8, 0x80 bytes a rank in gtext order from
 // GRUNT: health x 128, then speed). A hog without a known rank is a grunt.
 int hogSpeed(const Hog& hog);
+// The hog's place in that table (0 GRUNT ... 14 HERO, 15 ACE, 16 LEGEND).
+std::size_t hogSpeedIndex(const Hog& hog);
+inline constexpr std::size_t kFirstOfficerIndex = 14;  // HERO, ACE, LEGEND: the Lord Flash-Heart pose
+inline constexpr std::size_t kLastOfficerIndex = 16;
 
 // The control's amount for one tick of movement, in units a tick: positive
 // forwards, negative backwards (see above).
