@@ -36,7 +36,6 @@ constexpr float kZoomStep = 0.9f;  // distance factor per wheel notch
 constexpr float kSightLookDegreesPerPixel = 0.08f;
 
 // The camera looks at the hog's chest, this far above its feet.
-constexpr float kCameraTargetHeight = 180.0f;
 // The rifle sight magnifies: its view is this narrow (the ordinary
 // camera's is 60 degrees; decision 131).
 constexpr float kSightFieldOfViewDegrees = 25.0f;
@@ -162,6 +161,11 @@ Game::Game(const core::VirtualFileSystem& vfs, const GameOptions& options, Inter
       computerTeams_(options.computerTeams.begin(), options.computerTeams.end()), computer_(computerSettings(options.versionRules)),
       keyboard_(options.keyBindings), interface_(userInterface), sounds_(sounds), gamepads_(gamepads),
       audio_(sounds, world_, [this](int team) { return isComputerTeam(team); }, options.versionRules.turnTuneLoops) {
+    // The PlayStation's camera stands farther back and higher, and trails more.
+    if (options.versionRules.playStationCamera) {
+        camera_ = game::ChaseCamera(game::kPlayStationCamera);
+        cameraLookHeight_ = game::kPlayStationCameraLookHeight;
+    }
     // The level's look: its textures recoloured, its sky and its fog.
     const auto level = game::findLevel(options.mapName);
     const auto scene = scene::loadMapScene(vfs, options.mapName, level ? level->grading : scene::PaletteGrading{});
@@ -186,6 +190,7 @@ Game::Game(const core::VirtualFileSystem& vfs, const GameOptions& options, Inter
             mapRenderer_->setFog(fog);
         }
         if (options.versionRules.screenWeather) weather_ = game::ScreenWeather(game::weatherOf(sky));
+        world_.setColdClimate(game::isColdSky(sky));
     }
     teamStrengthBox_ = options.versionRules.teamStrengthBox;
     if (options.versionRules.playStationWater && scene.water && !scene.water->poison) {
@@ -294,7 +299,7 @@ const formats::Model* Game::weaponModel(std::string_view name) {
 glm::vec3 Game::cameraTarget() const {
     // An airship coming in: the camera waits over the spot for its bombs.
     if (const auto& ship = world_.airship(); ship && ship->bombsDropped == 0) {
-        return ship->spot + glm::vec3(0.0f, kCameraTargetHeight, 0.0f);
+        return ship->spot + glm::vec3(0.0f, cameraLookHeight_, 0.0f);
     }
     // While a shot is in the air, follow it.
     if (world_.phase() == game::MatchPhase::Resolving) {
@@ -306,7 +311,7 @@ glm::vec3 Game::cameraTarget() const {
         }
     }
     if (const auto active = world_.activeHog()) {
-        return world_.hogs()[*active].position + glm::vec3(0.0f, kCameraTargetHeight, 0.0f);
+        return world_.hogs()[*active].position + glm::vec3(0.0f, cameraLookHeight_, 0.0f);
     }
     // A map without hogs: look at its centre.
     const auto& terrain = world_.terrain();

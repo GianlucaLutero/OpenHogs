@@ -40,6 +40,7 @@ struct VersionRules {
     bool screenWeather = false;     // snow and rain drawn over the screen
     bool playStationSkies = false;  // LevelInfo::playStationSky instead of sky
     bool playStationWater = false;  // scene::kPlayStationWaterColour
+    bool playStationCamera = false;  // game::kPlayStationCamera: farther and higher, trailing more
     bool teamStrengthBox = true;    // the big tube with the teams' strength at each round
     bool pauseVibration = false;    // the pause menu's (greyed) VIBRATION line
 };

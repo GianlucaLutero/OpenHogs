@@ -278,6 +278,34 @@ standing jump peaks 129 units up and lands 354 units ahead after 11
 ticks, a running one peaks about 265 units up. Animation 10 follows,
 cut short by any movement.
 
+## Idle animations and the camera
+
+**Idle** (`FUN_800AC2D8`; the PC's `FUN_00472040` is the same, with the
+PC's animation numbers): when an idle animation ends, the next is standing
+(27) with a weapon in hand; sneezing (37) 3 times in 16 or looking
+gormless (32) under a gas (flags at +0x336); very wounded (29) at 10 health
+or less or when the tiredness counter +0x114 (+1 a tick running, +2
+swimming, −1 resting, 0 to 300, +60 for a hit of more than 70) is past
+249; otherwise `rand % 45`: 0–2 the Lord Flash-Heart pose (30) for the
+hero, the ace and the legend (rank table 14–16), standing around (28) or
+looking around (31) for the others; 10 idle cold (PlayStation 51, PC 75)
+if the match's +0x330 is set (skies coldsky, the nights, ominous:
+`FUN_800850E4`) or idle hot (52, PC 76); 15 thinking (46, PC 56); the rest
+standing. The PlayStation's animation numbers are the PC's up to 45; the
+PC adds ten before its dying animations, which are 17 instead of 3.
+
+**The camera** (17 named in the match module: track, fixed, auto-fixed,
+death, trail...; the mode is at +0x9C of the camera object, 4 = trail
+while a hog waits for orders). In the Boot Camp the camera object is at
+0x80103BB0: target at +0x7C (the hog's position), position at +0xE0,
+pitch at +0xA0 and heading at +0xA4 (4096 a turn). At rest it stands
+1,250 units behind and 843 above the hog, pitched 216 (19°) down, so it
+looks at a point about 415 units above the hog's feet, 1,322 units away;
+running, it falls back to about 1,600 units behind and 745 above (pitch
+113), and comes back in about a second; the heading follows the hog's
+about 0.2 s late. OpenHogs uses these values with the PlayStation rules
+(decision 201).
+
 ## The emulator
 
 `tools/ps1/emulator/openhogs_probe.lua` runs inside PCSX-Redux
@@ -347,13 +375,14 @@ campaign or a memory card save. The emulator runs with `-interpreter`.
 | Water | pale grey-blue, half transparent | deep blue, nearly opaque | emulator | done in 30 (decision 185) |
 | Overall brightness | – | darker in the emulator's pictures | emulator | OpenHogs keeps its own (decision 192) |
 | Weapons in the hand | a model per weapon | shared models | weapon table | 32 |
-| Animation numbers | 93 animations | another numbering (mines: 53 for 77) | weapon table | 32 |
+| Animation numbers | 93 animations | the same up to 45, then ten fewer (3 dying animations instead of 17) | idle code | 32 |
+| Idle animations | the same rule | the same rule | `FUN_800AC2D8`, `FUN_00472040` | done in 32 (decision 4) |
 | Jump rules | 15 / 20 / 25 ticks | the same ticks | `FUN_800A5A90` | done in 32 |
 | Front end | rewritten for Windows | the PlayStation's menus in `ALLMOD.MAD` | function map | 31, 35 |
 | Team strength tube | at the start of each round | none | emulator | done in 31 |
 | Pause menu | five lines | a greyed VIBRATION line more | emulator | done in 31 (decision 193) |
 | Weapon menu | tabs over a 3 × 4 grid | one 4 × 4 grid, sliding in from the right | emulator | PC panel kept (decision 194) |
-| Cameras | – | 17 named cameras (track, fixed, death, trail, manual, circle, level view, first person, top-down, isometric, ammo, rifle, place object, barrel, "Tomb Raider", indirect fire) | strings of the match module | 32 |
+| Cameras | – | 17 named cameras (track, fixed, death, trail, manual, circle, level view, first person, top-down, isometric, ammo, rifle, place object, barrel, "Tomb Raider", indirect fire) | strings of the match module | trail camera done in 32 (decision 201); the others later |
 | Objects | 22 more before the ammunition | – | weapon table | – |
 
 ## Still to do

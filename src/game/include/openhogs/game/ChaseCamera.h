@@ -26,8 +26,31 @@ struct CameraPose {
     float pitchDegrees = 0.0f;
 };
 
+// How the camera trails the hog.
+struct ChaseCameraStyle {
+    float distance = 900.0f;      // from the point looked at, world units
+    float pitchDegrees = -20.0f;  // negative: looking down
+    double followRate = 6.0;      // the gap to the target shrinks to e^-rate each second
+    double swingRate = 2.5;       // the same for the turn behind the hog
+};
+
+// The PlayStation's trail camera, logged in the emulator (block 32; camera
+// object at 0x80103BB0 in the Boot Camp: target +0x7C, position +0xE0,
+// pitch +0xA0, heading +0xA4): resting, it stands 1,250 units behind and
+// 843 above the hog, looking down 19 degrees (216 of 4096) at a point 415
+// units above the hog's feet, 1,322 units away; running at 1,300 units a
+// second it falls about 350 units behind, and it follows the hog's turns
+// about 0.2 s late.
+inline constexpr float kPlayStationCameraLookHeight = 415.0f;
+inline constexpr ChaseCameraStyle kPlayStationCamera{1322.0f, -19.0f, 3.7, 5.5};
+
 class ChaseCamera {
 public:
+    ChaseCamera() = default;
+    explicit ChaseCamera(const ChaseCameraStyle& style)
+        : pitchDegrees_(style.pitchDegrees), distance_(style.distance), followRate_(style.followRate),
+          swingRate_(style.swingRate) {}
+
     // Multiplies the distance to the target (below 1 = closer), within limits.
     void zoom(float factor);
 
@@ -57,6 +80,8 @@ private:
     float yawDegrees_ = 0.0f;     // direction the camera looks in
     float pitchDegrees_ = -20.0f; // negative: looking down at the target
     float distance_ = 900.0f;     // world units
+    double followRate_ = 6.0;
+    double swingRate_ = 2.5;
 };
 
 // The opening's camera: behind the hog and below it, looking up at it

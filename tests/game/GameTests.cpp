@@ -191,6 +191,23 @@ TEST_CASE("ChaseCamera: looks at the target from its distance", "[game][camera]"
     CHECK(pose.position.y > 200.0f);      // above it, looking down
 }
 
+// The PlayStation's camera, as logged in the emulator: at rest 1,250 units
+// behind and about 843 above the hog's feet, looking down 19 degrees at a
+// point 415 units above them. This framing is what the PlayStation player
+// sees all match long.
+TEST_CASE("ChaseCamera: the PlayStation's camera stands where the emulator shows it", "[game][camera]") {
+    const auto terrain = flatGround(-10000);
+    ChaseCamera camera(kPlayStationCamera);
+    const glm::vec3 feet{0, 0, 0};
+    camera.snapTo(feet + glm::vec3(0, kPlayStationCameraLookHeight, 0));
+    camera.lookAlong({1, 0, 0});
+
+    const auto pose = camera.pose(terrain);
+    CHECK(-pose.position.x == Approx(1250.0f).margin(15.0f));
+    CHECK(pose.position.y == Approx(845.0f).margin(15.0f));
+    CHECK(pose.pitchDegrees == Approx(-19.0f));
+}
+
 // Switching hog must glide, not jump (the player keeps their bearings),
 // and the glide must not depend on how time is cut into steps.
 TEST_CASE("ChaseCamera: glides to a new target, independently of the step", "[game][camera]") {

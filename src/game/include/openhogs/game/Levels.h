@@ -41,6 +41,11 @@ enum class SkyType {
     Space,    // space.mad (the moon levels)
 };
 
+// The executable's cold levels (PlayStation FUN_800850E4: coldsky, the
+// nights and ominous; desert, sunny, sunrise and sunset are warm), where
+// waiting hogs shiver.
+bool isColdSky(SkyType sky);
+
 struct LevelInfo {
     int number = 0;            // index in the executable's tables
     std::string_view map;      // Maps/<map>.PMG ...

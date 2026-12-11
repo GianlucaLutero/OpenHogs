@@ -12,14 +12,11 @@ namespace {
 constexpr float kMinDistance = 300.0f;
 constexpr float kMaxDistance = 6000.0f;
 
-// How quickly the focus closes in on the target: each second the remaining
-// gap shrinks to e^-6 (0.25%), i.e. a new hog is reached in about a second.
-constexpr double kFollowRate = 6.0;
-
-// How quickly turnTowards() swings the camera: the remaining angle
-// shrinks to e^-2.5 (8%) each second, slower than the hog turns, so the
-// camera follows smoothly instead of copying every small turn.
-constexpr double kSwingRate = 2.5;
+// OpenHogs' own camera (ChaseCameraStyle's defaults): the focus closes in
+// on the target so that the gap shrinks to e^-6 (0.25%) each second, i.e.
+// a new hog is reached in about a second; it swings round behind the hog
+// more slowly (e^-2.5 a second), so it follows smoothly instead of copying
+// every small turn.
 
 // The camera stays at least this far above the ground under it.
 constexpr float kGroundClearance = 60.0f;
@@ -51,7 +48,7 @@ void ChaseCamera::turnTowards(const glm::vec3& along, double seconds) {
     const float wanted = glm::degrees(std::atan2(along.x, -along.z));
     // Shortest signed difference, in -180..180 degrees.
     const float difference = std::remainder(wanted - yawDegrees_, 360.0f);
-    const auto share = static_cast<float>(1.0 - std::exp(-kSwingRate * seconds));
+    const auto share = static_cast<float>(1.0 - std::exp(-swingRate_ * seconds));
     yawDegrees_ = std::fmod(yawDegrees_ + difference * share, 360.0f);
 }
 
@@ -62,7 +59,7 @@ void ChaseCamera::snapTo(const glm::vec3& target) {
 void ChaseCamera::update(double seconds, const glm::vec3& target) {
     // Exponential approach: the same share of the gap is closed in the same
     // time whatever the step length, so the glide does not depend on it.
-    const auto share = static_cast<float>(1.0 - std::exp(-kFollowRate * seconds));
+    const auto share = static_cast<float>(1.0 - std::exp(-followRate_ * seconds));
     focus_ += (target - focus_) * share;
 }
 
